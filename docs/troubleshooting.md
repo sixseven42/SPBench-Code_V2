@@ -4,7 +4,7 @@
 
 | 现象 | 常见原因 | 检查与修复 |
 | --- | --- | --- |
-| 安装失败、Python语法不支持 | 系统python3低于3.10 | 明确使用python3.10创建环境；先升级pip再装Torch与CPU锁 |
+| 安装失败、Python语法不支持 | 系统python3低于3.10 | 按[安装说明](installation.md)用python3.10创建环境，升级pip并安装相应Torch及项目train依赖；无需额外锁文件 |
 | Torch索引找不到flit_core或包名冲突 | 旧pip解析第三方索引元信息失败 | 按quickstart升级pip；查看真实安装日志，不把失败环境当完成 |
 | seismic-train找不到 | 环境未激活或未安装包 | 激活环境、pip install -e .；也可用该环境python scripts/train.py |
 | source路径不存在 | 相对路径基准理解错误 | 单次CLI runtime按cwd，优先绝对路径；批量按其YAML规则 |

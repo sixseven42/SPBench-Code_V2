@@ -164,10 +164,18 @@ runtime分别提供新output_dir、device=cuda、num_threads=2；不使用训练
 
 三个interpolation/segc3_{caunet,wrdl,anet}.yaml分别对应正式uniform_miss50/seed42权重（epoch45/95/48）；Chai U-Net不纳入。材料与旧文件路径见c2d_baseline_manifest.json（维护资料不随本仓库分发）。公开YAML只展示文件名，内部摘要无需手填。
 
-源是独立SEG_45Shot_shots10-18.sgy全部1809个201道集；用[import_clean.yaml](../interpolation/import_clean.yaml)导入，保留clean字段和FFID。导入runtime.sources.clean指向实际SEG-Y，runtime.output指向新HDF5；普通训练使用1—9源时也可用同一导入配置并覆盖路径。
+源是独立SEG_45Shot_shots10-18.sgy全部1809个201道集；用[import_clean.yaml](../interpolation/import_clean.yaml)导入，保留clean字段和FFID。先从仓库根目录复制导入模板：
 
 ```bash
-seismic-import configs/interpolation/import_clean.yaml --runtime import-runtime.yaml
+cp configs/interpolation/import_clean.yaml configs/runtime/interpolation-replay-import.local.yaml
+```
+
+编辑这份本机配置，将 `sources.clean.path` 改为实际SEG-Y绝对路径，`output` 改为新的 `/work/external_clean.h5`，保留其他组织参数。导入配置的相对路径按配置所在目录解释，因此这里建议填写绝对路径。普通训练使用1—9源时也可复制同一模板并填写相应路径；本段历史复现仍使用10—18源。
+
+`seismic-import` 只接受导入配置，不接收 `--runtime`；本机 `*.local.yaml` 已被Git忽略。完成编辑后执行：
+
+```bash
+seismic-import configs/runtime/interpolation-replay-import.local.yaml
 seismic-predict /data/model-checkpoints/seismic-interpolation-benchmark/models/li2022_caunet_seg_c3/uniform_miss50/seed42/best.pt /work/external_clean.h5 --compatibility configs/reproduction/interpolation/segc3_caunet.yaml --runtime replay-runtime.yaml
 ```
 
@@ -214,10 +222,16 @@ runtime提供新output_dir、device=cuda、num_threads=2；无须手填SHA。其
 
 选定 `first_break_picking_single_dataset_grouped/by_dataset/halfmile_valid/{unet,res_unet,atten_unet}/seed42/checkpoints/best.pt`，不是同名波形网络。材料见 c4a_baseline_manifest.json（维护资料不随本仓库分发），冻结基准来自旧 results/reproduction/equivalence_first_break/canonical/first-break-picking 对应目录的 metrics_summary.json。
 
-先按 [import_halfmile.yaml](../first_break/import_halfmile.yaml) 导入原始 input+target：import-runtime.yaml 填 sources.input、sources.target 和新 output 路径。此配置保留原始 X/Y 切接收线段，训练集合按 FFID 分炮，不能把各段随机混入三个集合。
+先按 [import_halfmile.yaml](../first_break/import_halfmile.yaml) 导入原始 input+target，从仓库根目录复制模板：
 
 ```bash
-seismic-import configs/first_break/import_halfmile.yaml --runtime import-runtime.yaml
+cp configs/first_break/import_halfmile.yaml configs/runtime/halfmile-replay-import.local.yaml
+```
+
+编辑本机配置的 `sources.input.path`、`sources.target.path`，填入实际波形和阶跃标签SEG-Y的绝对路径；将 `output` 改为新的 `/work/halfmile.h5`。保留其他组织参数：此配置按原始X/Y切接收线段，普通训练按FFID分炮，历史推理消费全部导入段。本机配置已被Git忽略，导入命令不接收 `--runtime`。
+
+```bash
+seismic-import configs/runtime/halfmile-replay-import.local.yaml
 seismic-predict /data/halfmile/unet/seed42/checkpoints/best.pt /work/halfmile.h5 --compatibility configs/reproduction/first_break/halfmile_unet.yaml --runtime replay-runtime.yaml
 ```
 

@@ -41,7 +41,7 @@ python -m examples.tutorial.run_extension predict .local/tutorial/extension/trai
 
 优化器/调度器新增时还要验证state_dict与resume；输入/输出适配新增时要声明预测依赖、主结果和辅助映射；数据格式/组织新增时复用统一HDF5，不把划分与归一化塞入导入器；新的结果字段复用PredictionField和事务输出，定义axes、dtype、单位、覆盖/有效性。分别从[模块导航](README.md)找到所属README，不为每任务复制基础模块。
 
-仅当优化/采样生命周期本身不同才讨论特殊策略，如GAN交替更新或扩散采样；本章不提供这些尚未交付的训练器。
+仅当优化/采样生命周期本身不同才使用特殊策略，如GAN交替更新或扩散采样。本章介绍普通组件扩展；已接入的Pix2Pix与DDPM使用独立的[特殊流程入口](../../configs/special/README.md)，其实现和扩展规则见[特殊模块](../../src/seismic_special/README.md)。
 
 ## 验证与维护
 
@@ -52,4 +52,4 @@ python scripts/generate_guide_reference.py --check
 
 测试实际运行教学数据、六任务及CFunet、四组件组合训练/测试/新进程预测，检查数值恢复、严格重载、梯度/日志和缺注册失败。生产数学不随教程改变；真实效果或历史对照仍需对应数据/权重/报告。
 
-扩展正式进入库时，更新所属README、schema、中文参数说明、完整配置、测试与memory；运行生成器补齐手册并核对注册覆盖。新增科学行为先说明当前/拟议规则、影响与未决问题，按项目协作约定确认后限定实施。
+扩展正式进入库时，更新所属README、schema、中文参数说明、完整配置和测试；运行生成器补齐手册并核对注册覆盖。新增科学行为先说明当前/拟议规则、影响与未决问题，与维护者明确范围后实施并验证。

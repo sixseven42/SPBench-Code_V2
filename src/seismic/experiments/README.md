@@ -151,7 +151,7 @@ state.jobs保存每项status、attempts和可选blocked_by；attempt保存starte
 
 ## 扩展、兼容与验证
 
-新增任务只提供已有单次配置/数据绑定，不改batch dispatcher；新增普通模型/损失仍按对应owner README扩展。新增执行动作需先定义schema、引用与产物合同，再实现对公共API的薄调用，补状态/中断/身份/真实验证；不能在runner按科学task复制训练循环。新状态或完成回执格式需显式版本化，未知版本拒绝。旧sweep配置与任意Shell命令不直接兼容，旧库只作参考；D2见下文，D3尚未交付。
+新增任务只提供已有单次配置/数据绑定，不改batch dispatcher；新增普通模型/损失仍按对应owner README扩展。新增执行动作需先定义schema、引用与产物合同，再实现对公共API的薄调用，补状态/中断/身份/真实验证；不能在runner按科学task复制训练循环。新状态或完成回执格式需显式版本化，未知版本拒绝。旧sweep配置与任意Shell命令不直接兼容，旧库只作参考；结果收集见下文，完整操作见[使用教程](../../../docs/README.md)和[批量运行](../../../docs/experiments.md)。
 
 ```bash
 python scripts/batch.py configs/batch/two_seeds.yaml --runtime /path/runtime.yaml

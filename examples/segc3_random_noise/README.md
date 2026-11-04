@@ -1,6 +1,6 @@
 # SEG C3 随机噪声实验示例
 
-完整的数据准备、训练、测试与外部预测命令见[真实规模教程](../../docs/examples/segc3_random_noise.md)。教程按读取组织 → 划分与预处理 → 训练 → 推理恢复评价 → 绘图汇总讲解，每一步对照配置并列出输入输出。导入与 runtime 直接复用现成 YAML 模板，本目录不重复保存一套实验参数。科学配置复用[既有50轮配置](../../configs/random_noise/segc3_unet_clean_gather.yaml)，此目录不提供新的训练或推理实现。
+完整的数据准备、训练、测试与外部预测命令见[真实规模教程](../../docs/examples/segc3_random_noise.md)。教程按读取组织 → 划分与预处理 → 训练 → 推理恢复评价 → 绘图汇总讲解，每一步先说明本实验的选择及理由，再对照配置并列出输入输出；划分章节另提供按炮号比例分配的可选写法，主实验仍为固定7／1／1划分。导入与 runtime 直接复用现成 YAML 模板，本目录不重复保存一套实验参数。科学配置复用[既有50轮配置](../../configs/random_noise/segc3_unet_clean_gather.yaml)，此目录不提供新的训练或推理实现。
 
 `plot_results.py` 读取已有训练日志及测试结果，调用公共 `plot_curves`、`plot_sample` 绘图。它按测试输出顺序选首、中、末三个道集，选择不依赖分数。通过原处理流水线重建固定测试噪声，既有预测与数据不修改。仅适用于该教程的 add_noise → target → normalize → patchify 流水线。
 

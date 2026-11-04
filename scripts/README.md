@@ -25,4 +25,4 @@
 `python scripts/collect.py SOURCE [SOURCE ...] --output-dir OUTPUT`（安装后`seismic-collect`）调用api.collect_results。SOURCE为批量或单次运行目录，OUTPUT为输入树外的新目录，均必填；相对路径按当前目录。输出CSV/Markdown/JSON，stdout为行数与产物路径。收集成功退出0，invalid证据行写出后退出1；已有实验失败或历史对照失败仍如实收集，不等于汇总工具失败。不推理、不跨seed统计；完整字段/身份/锁/缺证据行为见[结果收集合同](../src/seismic/experiments/README.md#d2逐实验结果收集)。验证：`.venv/bin/python -m pytest -q tests/workflow/test_collection.py`。
 
 
-文档维护命令：`python scripts/generate_guide_reference.py [--missing | --check]`。不带选项生成中文参数页；--missing列出缺中文说明；--check只读核验页与实际schema一致，过期时非零退出。没有模型训练或数据修改。归一化参考采用逐参数小节，参数区仍从同一schema生成；例子和公式正文可独立编辑。说明源/覆盖清单见[教程维护](../docs/development/README.md#维护参数手册)。
+文档维护命令：`python scripts/generate_guide_reference.py [--missing | --check]`。不带选项生成中文参数页；--missing列出缺中文说明；--check只读核验页与实际schema一致，过期时非零退出。没有模型训练或数据修改。归一化与数据划分参考采用逐参数小节，参数区仍从各自唯一schema生成；选择说明、例子和公式正文可独立编辑。说明源/覆盖清单见[教程维护](../docs/development/README.md#维护参数手册)。

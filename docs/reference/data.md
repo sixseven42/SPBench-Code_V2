@@ -44,7 +44,7 @@
 
 ## split
 
-把已有道集/恒定道头组/预规划窗口分配到train/validation/test；只决定成员，不变换幅值。manifest记录实际成员，后续训练和测试使用同一身份。例子及整炮隔离见[数据准备](../data.md)。
+把已有道集/恒定道头组/预规划窗口分配到train/validation/test；只决定成员，不变换幅值。manifest记录实际成员，后续训练和测试使用同一身份。单位、道头、比例与指定成员见[数据划分手册](splitting.md)。
 
 接口、失败行为与扩展合同：[所属模块](../../src/seismic/data/split/README.md)。
 

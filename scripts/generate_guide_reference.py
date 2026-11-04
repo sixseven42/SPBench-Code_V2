@@ -153,10 +153,58 @@ def configuration_examples():
     return matches
 
 
-def normalization_reference(schema, notes):
+READABLE_TYPES = {
+    "string": "字符串",
+    "number": "数值",
+    "integer": "整数",
+    "array": "数组",
+    "object": "对象",
+}
+
+
+def readable_constraints(node, path):
+    constraints = []
+    for key, value in node.items():
+        if key in {"type", "description", "default", "properties"}:
+            continue
+        if key == "enum":
+            constraints.append("可选值：" + "、".join(f"`{v}`" for v in value))
+        elif key == "exclusiveMinimum":
+            constraints.append(f"必须大于 {value}")
+        elif key == "minimum":
+            constraints.append(f"必须大于或等于 {value}")
+        elif key == "minLength":
+            constraints.append(f"至少 {value} 个字符")
+        elif key == "pattern":
+            constraints.append(f"字段名须匹配 `{value}`")
+        elif key == "minItems":
+            constraints.append(f"至少 {value} 项")
+        elif key == "maxItems":
+            constraints.append(f"至多 {value} 项")
+        elif key == "uniqueItems" and value:
+            constraints.append("各项不能重复")
+        elif key == "items":
+            if value == {"type": "string"}:
+                constraints.append("每项为字符串字段名")
+            else:
+                detail = readable_constraints(value, path + "[]")
+                constraints.append(
+                    "每项为"
+                    + READABLE_TYPES[value["type"]]
+                    + ("，" + "，".join(detail) if detail else "")
+                )
+        elif key == "required":
+            constraints.append("提供本对象时须包含：" + "、".join(f"`{v}`" for v in value))
+        elif key == "additionalProperties" and value is False:
+            constraints.append("不接受未声明的字段")
+        else:
+            raise ValueError(f"Unrendered readable constraint: {path}.{key}")
+    return constraints
+
+
+def readable_reference(schema, notes, filename, marker):
     """Refresh the readable parameter section while preserving authored examples."""
     blocks = []
-    types = {"string": "字符串", "number": "数值", "array": "数组"}
     for path, node, required in parameters(schema):
         kind = node.get("type")
         if kind is None and all(isinstance(v, str) for v in node.get("enum", [])):
@@ -164,33 +212,14 @@ def normalization_reference(schema, notes):
         presence = "必填，无默认值" if required else "可选，无默认值；省略行为见下文"
         if "default" in node:
             presence = f"可选，默认 `{compact(node['default'])}`"
-        constraints = []
-        for key, value in node.items():
-            if key in {"type", "description", "default"}:
-                continue
-            if key == "enum":
-                constraints.append("可选值：" + "、".join(f"`{v}`" for v in value))
-            elif key == "exclusiveMinimum":
-                constraints.append(f"必须大于 {value}")
-            elif key == "minLength":
-                constraints.append(f"至少 {value} 个字符")
-            elif key == "pattern":
-                constraints.append(f"字段名须匹配 `{value}`")
-            elif key == "minItems":
-                constraints.append(f"至少 {value} 项")
-            elif key == "uniqueItems" and value:
-                constraints.append("各项不能重复")
-            elif key == "items" and value == {"type": "string"}:
-                constraints.append("每项为字符串字段名")
-            else:
-                raise ValueError(f"Unrendered normalization constraint: {path}.{key}")
-        blocks += [f"### `{path}`", "", f"{types[kind]}；{presence}。", ""]
+        constraints = readable_constraints(node, path)
+        blocks += [f"### `{path}`", "", f"{READABLE_TYPES[kind]}；{presence}。", ""]
         if constraints:
             blocks += ["；".join(constraints) + "。", ""]
         blocks += [notes[note_key(path, node)].replace("\n", " "), ""]
-    source = (GUIDES / "reference/normalization.md").read_text()
-    begin = "<!-- BEGIN GENERATED NORMALIZATION PARAMETERS -->"
-    end = "<!-- END GENERATED NORMALIZATION PARAMETERS -->"
+    source = (GUIDES / filename).read_text()
+    begin = f"<!-- BEGIN GENERATED {marker} PARAMETERS -->"
+    end = f"<!-- END GENERATED {marker} PARAMETERS -->"
     before, remainder = source.split(begin)
     _, after = remainder.split(end)
     return before + begin + "\n\n" + "\n".join(blocks) + end + after
@@ -322,9 +351,11 @@ def render():
             "",
         ]
         result[f"reference/{group}.md"] = "\n".join(preface + blocks)
-    result["reference/normalization.md"] = normalization_reference(
-        entries["processing.normalize"]["schema"], notes
-    )
+    for filename, key, marker in [
+        ("reference/normalization.md", "processing.normalize", "NORMALIZATION"),
+        ("reference/splitting.md", "split", "SPLIT"),
+    ]:
+        result[filename] = readable_reference(entries[key]["schema"], notes, filename, marker)
     result["reference/coverage.json"] = (
         json.dumps(
             {"components": list(entries), "parameters": inventory, "unique_notes": len(used)},

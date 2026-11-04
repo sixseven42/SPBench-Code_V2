@@ -69,4 +69,4 @@ prepare.py生成可直接运行的资源文件。资源参数num_workers控制�
 
 普通预测直接读取checkpoint携带的科学配置，当前不支持任意科学overrides。更换网络深度或归一化后再加载旧权重，会改变实验含义或导致严格加载失败；应建立新实验，不能宽松加载。
 
-参数量大时按[处理手册](reference/processing.md)、[模型手册](reference/models.md)、[训练手册](reference/training.md)、[推理手册](reference/results.md)查当前组件，不必先读全部历史固定字段。
+参数量大时按[划分手册](reference/splitting.md)、[处理手册](reference/processing.md)、[模型手册](reference/models.md)、[训练手册](reference/training.md)、[推理手册](reference/results.md)查当前组件，不必先读全部历史固定字段。

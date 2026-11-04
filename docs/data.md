@@ -59,6 +59,8 @@ SEG-Y常规rev0/1与指定样本格式有解码支持；变长记录、未知布
 
 ## 划分与随机数据是否保存
 
+如何选择按道集、炮号组或 patch 划分，以及按比例、数量或指定成员分配，见[数据划分手册](reference/splitting.md)。道头字节在导入配置中声明，划分配置只引用已保存的字段名。
+
 划分manifest保存实际成员；split负责分配，patchify负责切片。global归一化只拟合训练范围，推理复用冻结状态；按patch划分时也只能使用训练窗口。
 
 add_noise/trace_mask保存可复现身份和seed，训练可选fixed/per_epoch，validation/test固定，predict不再生成退化。默认不额外存整份生成含噪数组；test_observations.json记录观测/mask摘要。若希望人工永久保存一份观测，应自行准备已有配对数据并走existing，不把“有摘要”理解为“已有可直接打开的含噪NPY”。

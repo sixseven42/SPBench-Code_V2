@@ -2,6 +2,8 @@
 
 本模块给已有道集或 SampleRef 分配 train/validation/test；不读取波形、不切 patch、不变换数值、不重组存储道集、不判断地质独立性。assignment.py 拥有 SplitManifest、split_dataset、split_sources、load_manifest，schema.py 拥有参数唯一来源。所有任务可使用同一接口。
 
+面向使用者的选择、配置、命令与参数解释见[数据划分手册](../../../../docs/reference/splitting.md)。普通train入口自动规划patch并分配成员；独立test入口目前只接受整道集测试成员，含局部窗口的patch清单会明确拒绝。`split_sources`及独立预览清单是API能力，普通train CLI没有接收外部manifest的参数。
+
 ## 参数与返回
 
 `split_dataset(sources, config, *, samples=None)` 的 sources 是路径/DatasetRef/有序列表或select_gathers返回的GatherSelection，config 必填；samples 只在 unit=patch 时为必填 SampleRef iterable，否则必须 None。返回 SplitManifest(sources: tuple[DatasetRef], members: dict[str,tuple[SampleRef]], config: dict, source_overlap_checked: bool)，这些字段均必填。

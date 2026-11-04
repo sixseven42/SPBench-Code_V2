@@ -1,5 +1,5 @@
 import: 导入已有原始字段并保存统一HDF5；输入为NPY/NPZ/SEG-Y，输出逐道集[trace,time]及来源/头信息。仅数据准备阶段执行，不划分、不归一化。最小与配对例子见[数据准备](../data.md)。
-split: 把已有道集/恒定道头组/预规划窗口分配到train/validation/test；只决定成员，不变换幅值。manifest记录实际成员，后续训练和测试使用同一身份。例子及整炮隔离见[数据准备](../data.md)。
+split: 把已有道集/恒定道头组/预规划窗口分配到train/validation/test；只决定成员，不变换幅值。manifest记录实际成员，后续训练和测试使用同一身份。单位、道头、比例与指定成员见[数据划分手册](splitting.md)。
 experiment: 单次实验的顶层结构，按组件组合数据、网络、训练、恢复与评价；机器路径另放runtime。完整中文注释可运行例子见[配置讲解](../configuration.md)。
 runtime: 单次运行的机器路径与资源。不会更改科学处理；训练需要来源绑定，测试/预测来源通常由命令参数指定。例子见[配置讲解](../configuration.md)。
 step: 有序处理步骤的外壳；同名组件可出现多次，但id必须唯一，顺序和stages是实验的一部分。字段[trace,time]与有效性同步，状态绑定到step id。例子见[处理顺序](../data.md)。

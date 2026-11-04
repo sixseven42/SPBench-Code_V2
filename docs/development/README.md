@@ -23,4 +23,4 @@ python scripts/generate_guide_reference.py --check
 python -m pytest -q tests/test_guides.py tests/test_docs.py
 ```
 
-`--missing` 列出缺少的中文解释，[coverage.json](../reference/coverage.json)记录参数覆盖。归一化参考页的例子和公式是手写正文，两个 `GENERATED NORMALIZATION PARAMETERS` 标记间的逐项参数由同一生成器维护；新增约束若尚无可读的呈现方式会报错，需补充生成逻辑。
+`--missing` 列出缺少的中文解释，[coverage.json](../reference/coverage.json)记录参数覆盖。归一化和数据划分参考页的选择说明、例子与公式是手写正文；分别在 `GENERATED NORMALIZATION PARAMETERS`、`GENERATED SPLIT PARAMETERS` 的 BEGIN/END 标记间，由同一生成器维护逐项参数；新增约束若尚无可读的呈现方式会报错，需补充生成逻辑。

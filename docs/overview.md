@@ -41,4 +41,6 @@ flowchart LR
 | docs/ | 本教程及参数解释 |
 | .local/ | 本机原数据、导入结果、运行产物；不提交Git |
 
-第一次使用走[快速运行](quickstart.md)。已准备数据的读者从[数据准备](data.md)开始。不要从旧库复制torchrun、MAT导入或任意旧type配置就假定新库支持；当前公开入口和组件以本教程/schema为准，完整DDP和特殊训练生命周期仍另行界定。
+第一次使用先[安装](installation.md)，再跑[小型U-Net例子](examples/random_noise.md)。随后按[六个任务实验](README.md#六个任务实验)了解真实配置；修改自己的实验时，沿[按流程查阅配置与参数](README.md#按流程查阅配置与参数)逐步查询。划分单位、道头与比例的区别见[数据划分手册](reference/splitting.md)。
+
+不要从旧库复制torchrun、MAT导入或任意旧type配置就假定新库支持；当前公开入口和组件以本教程/schema为准，完整DDP和特殊训练生命周期仍另行界定。

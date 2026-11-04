@@ -1,0 +1,13 @@
+# 测试运行配置：只设置输出位置与执行资源。
+# 权重由命令的位置参数传入；测试数据由 --manifest 或 --source 指定。
+# 不在此处重新设置模型、学习率、划分或归一化。
+# 请从仓库根目录运行命令；相对路径按命令启动目录解析。
+
+# 测试结果写入独立的新目录，不能使用训练目录或已存在的测试目录。
+output_dir: results/experiment_01/test
+
+# cpu 或 cuda；与训练设备可以不同，但 GPU 需要对应的 PyTorch 环境。
+device: cpu
+
+# PyTorch CPU 计算线程数。
+num_threads: 1

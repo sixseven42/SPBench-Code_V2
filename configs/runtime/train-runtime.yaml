@@ -1,0 +1,25 @@
+# 训练运行配置：指定数据在哪里、结果存在哪里，以及使用什么设备。
+# 模型、学习率、batch size、epoch 等超参数放在任务实验 YAML 中。
+# 请从仓库根目录运行命令；相对路径按命令启动目录解析。
+sources:
+  # prepared 必须与实验 YAML 的 data.source_alias 对应。
+  # 改成已导入的 HDF5 路径；clean/target 等字段要求由实验配置决定。
+  prepared: /path/to/clean.h5
+
+# 本次训练使用的新目录；每次实验换一个名字，不能覆盖已有运行。
+output_dir: results/experiment_01/train
+
+# cpu 或 cuda。使用 GPU 时改成 cuda，并安装支持 CUDA 的 PyTorch。
+device: cpu
+
+# 数据加载子进程数；0 表示由主进程加载，适合首次检查流程。
+num_workers: 0
+
+# 每个数据加载 worker 的道集数组缓存预算，单位字节；这里为 64 MiB。
+cache_bytes: 67108864
+
+# PyTorch 使用的 CPU 计算线程数，即使 device=cuda 也可设置。
+num_threads: 1
+
+# 仅续训时启用，并将 output_dir 改为新的目录；不是加载旧模型做预测。
+# resume: /path/to/previous-run/epoch_0049.pt

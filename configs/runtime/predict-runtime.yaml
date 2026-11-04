@@ -1,0 +1,12 @@
+# 外部预测运行配置：新数据与权重通过 seismic-predict 的位置参数传入。
+# 新数据不再划分或训练；网络与处理方法从权重中读取。
+# 请从仓库根目录运行命令；相对路径按命令启动目录解析。
+
+# 预测结果写入独立的新目录，不能覆盖训练、测试或之前的预测结果。
+output_dir: results/experiment_01/predict
+
+# cpu 或 cuda；使用 GPU 时需已安装支持 CUDA 的 PyTorch。
+device: cpu
+
+# PyTorch CPU 计算线程数。
+num_threads: 1

@@ -45,6 +45,8 @@ seismic-collect .local/noise-tutorial/random_noise/train .local/noise-tutorial/r
 
 完整实验在 [random_noise.yaml](../../examples/tutorial/random_noise.yaml)。它决定网络和科学处理；runtime 决定这些数据在你的机器上放在哪里。例如训练资源文件会将别名 `prepared` 绑定到 `clean.h5`，将结果写入 `random_noise/train/`，并选择 CPU 和一个计算线程。
 
+自己的运行配置可从 [configs/runtime/](../../configs/runtime/README.md) 的训练、测试、预测公用模板开始；本例准备脚本已经自动填写了相应路径。
+
 以下按执行顺序解释配置中的关键块。片段是完整配置的节选，不需要另外保存。
 
 ### 1. 读取和划分

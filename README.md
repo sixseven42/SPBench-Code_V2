@@ -2,7 +2,7 @@
 
 用于地震数据处理的深度学习框架。通过 YAML 配置组合数据处理、网络、损失和评价，完成训练、独立推理及结果可视化；支持随机噪声压制、插值、混叠压制、面波压制、多次波压制和初至拾取。
 
-**[安装](docs/installation.md) · [第一个实验](docs/examples/random_noise.md) · [使用教程](docs/README.md) · [实验配置](configs/README.md)**
+**[安装](docs/installation.md) · [第一个实验](docs/examples/random_noise.md) · [使用教程](docs/README.md) · [实验配置](configs/README.md) · [运行配置模板](configs/runtime/README.md)**
 
 ## 从数据到结果
 

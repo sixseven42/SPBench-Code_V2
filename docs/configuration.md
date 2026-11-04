@@ -2,6 +2,12 @@
 
 先打开[完整中文注释实验](../examples/tutorial/experiment.yaml)，再按下面的主线改自己的实验。参数的类型、必填、默认和范围见[完整配置手册](reference/configuration.md)；下文说明各块为什么存在。
 
+## --runtime 是什么，文件在哪里
+
+`--runtime` 后面是运行配置文件的路径，用来指定数据、结果目录和执行设备。学习率、batch size、网络结构等仍写在实验 YAML。公用模板在 [configs/runtime/](../configs/runtime/README.md)：`train-runtime.yaml`、`test-runtime.yaml`、`predict-runtime.yaml`。它们随仓库提供，每个字段都有注释。
+
+例如：`seismic-train configs/random_noise/segc3_unet.yaml --runtime configs/runtime/train-runtime.yaml`。先把模板中的占位路径改成实际路径；也可复制成同目录下的 `train.local.yaml` 保留原模板，`*.local.yaml` 本机副本已被 Git 忽略。详见[完整填写和运行步骤](../configs/runtime/README.md)。
+
 ## 四种文件
 
 | 文件 | 你填写什么 | 谁执行 |

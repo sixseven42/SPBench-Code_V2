@@ -27,6 +27,7 @@
 
 - [准备自己的数据](data.md)：导入 NPY、NPZ 或 SEG-Y，声明字段与采样信息。
 - [理解实验配置](configuration.md)：把数据路径、机器资源与科学参数分开。
+- [填写运行配置（--runtime）](../configs/runtime/README.md)：下载训练、测试、预测模板，填写数据、结果路径及设备。
 - [选择组件](components.md)：更换网络、损失或处理方法。
 - [训练、测试与预测](running.md)：原测试集、新外部数据及续训。
 - [读取结果](results.md)：预测数组、评价指标和图像。

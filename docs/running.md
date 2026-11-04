@@ -2,6 +2,8 @@
 
 以下命令使用[首次运行](quickstart.md)已经生成的.local/tutorial，环境已激活，工作目录为仓库根。每个新的单次运行必须使用新的output_dir；不要覆盖已有证据。
 
+还没有 runtime 文件时，先从 [configs/runtime/](../configs/runtime/README.md) 选择训练、测试或预测模板。`--runtime` 管理机器路径与资源，不设置网络超参数；模板可直接编辑或复制为同目录的本机配置。
+
 ## 四种操作的区别
 
 | 操作 | 输入 | 会训练吗 | 会再划分吗 | 能评价吗 |

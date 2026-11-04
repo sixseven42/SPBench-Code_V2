@@ -69,6 +69,8 @@ seismic-import .local/segc3-example/import.yaml
 
 `clean.h5` 保存原始 clean 幅值与 FFID，没有加噪、归一化或划分。导入从 SEG-Y 读取时间信息；不把采样间隔手动改成 2 ms。运行目录必须是新目录，重复实验请统一更换 `.local/segc3-example`。
 
+这一步自动生成的 train/test/predict runtime，与 [configs/runtime/](../../configs/runtime/README.md) 中的公用模板采用同一格式。想手动填写时可直接使用这些带注释的模板。
+
 资源文件中的 `prepared` 是数据别名；`device` 选择设备，`num_threads` 是 CPU 计算线程数，`num_workers` 是数据加载进程数，`cache_bytes` 是数据缓存预算，单位字节。完整参数见[资源参考](../reference/configuration.md#runtime)。
 
 运行前核对实际布局：

@@ -18,6 +18,9 @@ results/
 
 .mypy_cache/
 
+# Machine-specific copies of the public runtime templates.
+/configs/runtime/*.local.yaml
+
 # Local maintenance materials are never part of the public repository.
 /internal/
 /memory/

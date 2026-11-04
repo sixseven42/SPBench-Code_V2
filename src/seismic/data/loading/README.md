@@ -13,7 +13,7 @@ dataset.py 拥有 GatherDataset、BatchRecord、collate_samples；复用 storage
 | collate_samples: views | ProcessingView 非空序列，必填 | 同字段/同 patch shape 堆叠；fields 转 float32 `[B,1,H,W]`；validity 保持 bool |
 | BatchRecord | fields: dict、structural: Tensor、label_validity: dict、sample_refs: tuple、views: tuple，均必填 | tensor 与真实窗口/各样本处理状态一起交付；观测 mask 是独立 fields 项 |
 
-首次取样才在当前 worker 打开只读 HDF5；fork 后按 PID 重新开句柄，spawn 序列化不包含句柄/缓存。close() 释放，析构也清理。cache_peak_bytes/read_count 是当前进程观测值，不冒称 worker 总 RSS；预算不包含 Python 对象和当前活动大数组，最大道集仍需内存。
+首次取样才在当前 worker 打开只读 HDF5；fork 后按 PID 重新开句柄，清理继承句柄不会解除父进程的读锁；spawn 序列化不包含句柄/缓存。父进程若已读取样本，worker 退出后其读锁仍保留，需调用父进程 dataset.close() 才允许更新元信息。close() 释放，析构也清理。cache_peak_bytes/read_count 是当前进程观测值，不冒称 worker 总 RSS；预算不包含 Python 对象和当前活动大数组，最大道集仍需内存。
 
 最小例子：
 
@@ -43,7 +43,7 @@ dataset.close()
 
 ## E01字段映射和mask分工验收
 
-已有字段seismic/supervision可通过field_mapping={input: seismic, target: supervision}映射；对应FieldSpec及validity一起传递，原字段仍保留。同步切片使用同一SampleRef。collate将波形、0/1标签和观测mask字段均转float32，0/1精确保值；structural/label_validity保持bool。观测缺失不等于标签无效，监督范围仍由structural∩label_validity决定；当前并未提供任意int64分类标签布局。
+已有字段seismic/supervision可通过field_mapping={input: seismic, target: supervision}映射；对应FieldSpec、validity及字段provenance一起传递，未作为映射目标的原字段仍保留。每个映射都读取原始记录中的源，不依赖映射顺序；同值字段允许映射，源未声明validity时按全有效处理，不能残留旧角色的mask；源无字段provenance时也移除旧角色的来源信息。同名不同值仍拒绝覆盖。同步切片使用同一SampleRef。collate将波形、0/1标签和观测mask字段均转float32，0/1精确保值；structural/label_validity保持bool。观测缺失不等于标签无效，监督范围仍由structural∩label_validity决定；当前并未提供任意int64分类标签布局。
 
 E01报告（维护资料不随本仓库分发）包含最小/真实配置、HDF5角色映射、validity/补齐/观测mask分离和无标签预测证据。验证：`.venv/bin/python -m pytest -q tests/processing/test_paired_field_processing.py tests/training/test_loading_models.py tests/test_docs.py`。本轮未改变接口/参数/缓存或扩展方式。
 

@@ -28,10 +28,14 @@ def _lock(path: Path, *, exclusive: bool):
             raise RuntimeError(
                 f"Dataset is in use: {path}; close readers/writers before modifying it"
             ) from error
+        owner_pid = os.getpid()
         try:
             yield
         finally:
-            fcntl.flock(lock, fcntl.LOCK_UN)
+            # Forked descriptors share the parent's lock. Close the child's
+            # inherited descriptor without explicitly unlocking the parent.
+            if os.getpid() == owner_pid:
+                fcntl.flock(lock, fcntl.LOCK_UN)
 
 
 def _text(group, name, value):

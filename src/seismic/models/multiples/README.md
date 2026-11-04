@@ -13,7 +13,7 @@
 
 历史真实结构：DNNDAT为单通道、dropout=.5、nearest、tanh；SAGAN为单通道、base_channels=64、norm=none、identity。网络仅给出直接预测；本批配方监督噪声，普通推理先逆变换预测噪声，再从原幅值input相减，最后在独立clean参考上评价。新输入没有target也能预测；归一化状态由处理流水线拥有，模型本身不做逆处理。旧SAGAN完整仿射噪声标签的评价和恢复见[历史协议](../../compat/README.md)。
 
-最小和真实完整例子分别是 `configs/multiples/smoke_*.yaml`、`configs/validation/c2c_*.yaml`；数据、运行命令与扩展配方见[多次波配置](../../../../configs/multiples/README.md)。新增网络先检查已有块/消费者→添加实现及唯一schema/注册→明确输出/状态/尺寸→测试前向、梯度、更新、严格权重→共享训练/续训/无训练来源推理。不能因名字有GAN就添加独立训练循环。
+小数据短流程例子见 [SAGAN 测试夹具](../../../../tests/fixtures/configs/multiples/smoke_sagan.yaml)。真实数据有界流程见 [DNNDAT](../../../../configs/validation/c2c_dnndat.yaml) 和 [SAGAN](../../../../configs/validation/c2c_sagan.yaml)，只运行少量批次，不是完整训练预算。数据、运行命令与扩展配方见[多次波配置](../../../../configs/multiples/README.md)。新增网络先检查已有块/消费者→添加实现及唯一schema/注册→明确输出/状态/尺寸→测试前向、梯度、更新、严格权重→共享训练/续训/无训练来源推理。不能因名字有GAN就添加独立训练循环。
 
 来源：只读旧源提交 `2a8525bf4de3ade09f79825c08f50877028055ec` 中 model/multiples_attenuation/{dnndat,sagan}.py；保留Wang et al. (2022)和Tao et al. (2022)实现的数学与参数键，移除旧注册器，SAGAN不迁入未使用判别器，增加明确空间尺寸错误。旧文件无单列许可头/独立第三方库依赖；未新增第三方代码包。
 

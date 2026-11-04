@@ -338,7 +338,7 @@ trace_mask必须在patchify前、显式排除predict，source/output/observed_ma
 
 条件参数：random/continuous要求missing_ratio与missing_traces二选一；uniform只要求uniform_stride，可选offset（省略0），不接比例/数量/start。continuous省略start时随机起点；明确start则固定位置。所有位置零基，stride>=2、0<=offset<min(stride,n)，连续start+count<=n。随机位置必须seed，固定位置不得设无作用seed；fixed为默认，per_epoch只适用于随机位置且只更新训练；validation/test固定。整数schema接受数值等价的整数表示，解析记录规范为int。
 
-n<2、精确数量>=n、位置越界明确失败并给调整提示，组件不私自丢弃道集。跨集合共享道集时整道集mask会影响其他窗口，现有gather上下文隔离检查拒绝；先按道集/字段组划分，再构造mask。mask不能列入任何波形apply_to，归一化参数必须显式observed_mask=observed、missing_fill=0.0等实验填充值；mask原样同步切片。
+n<2、精确数量>=n、位置越界明确失败并给调整提示，组件不私自丢弃道集。跨集合共享道集时整道集mask会影响其他窗口，现有gather上下文隔离检查拒绝；先按道集/字段组划分，再构造mask。mask不能列入任何波形apply_to，且原样同步切片。归一化的observed_mask是可选参数：填写observed_mask=observed时，必须同时显式填写missing_fill（例如0.0）；只用结构有效且已观测的input估计尺度，缺失输入填为该归一化域值；省略时，用全部结构有效input估计尺度，包含缺道填充值，并对这些位置执行同一归一化公式。标签有效性不因此改变。
 
 最小遮挡步骤：
 
@@ -349,9 +349,9 @@ n<2、精确数量>=n、位置越界明确失败并给调整提示，组件不�
   params: {source: reference, output: input, observed_mask: observed, mode: random, missing_ratio: 0.5, seed: 42}
 ```
 
-完整可运行配置见[interpolation/synthetic_gather.yaml](../../../tests/fixtures/configs/interpolation/synthetic_gather.yaml)及该目录README。标准顺序selection→split→mask→target(copy)→normalize(input,target,observed_mask)→patch。gather/global统计只用已观测input；动态mask+global沿用第0轮训练总体拟合后冻结，fit_epoch=0保存并校验。验证/推理不重新拟合全局状态。
+启用观测统计的完整小例子见[interpolation/synthetic_gather.yaml](../../../tests/fixtures/configs/interpolation/synthetic_gather.yaml)。顺序为selection→split→mask→target(copy)→normalize(input,target,observed_mask)→patch，该例的gather/global统计只用已观测input。[正式SEG C3 U-Net配置](../../../configs/interpolation/segc3_unet.yaml)则省略归一化observed_mask，使用包含零填充的max_abs统计；零填充不改变max_abs尺度，但改用mean_std/minmax时，两种统计范围可能得到不同结果，应显式选择。动态mask+global沿用第0轮训练总体拟合后冻结，fit_epoch=0保存并校验。验证/推理不重新拟合全局状态。
 
-**全缺失patch不自动删除。** 道集或切片前global归一化先获得观测输入状态，再切patch，因此保留空观测块，target仍完整监督；逆恢复和coverage覆盖缺失处。显式patch局部归一化遇空观测报错，不从标签取尺度、不隐式换范围。已有patch后global拟合仍拒绝空观测视图，本次未改变该拟合政策。外部predict读取已有input+observed，source/target可缺失，不调用trace_mask；没有根据零值识别缺失的启发式。
+**全缺失patch不自动删除。** 道集或切片前global归一化先获得输入状态，再切patch，因此保留空观测块，target仍完整监督；逆恢复和coverage覆盖缺失处。启用observed_mask时，显式patch局部归一化遇空观测报错，不从标签取尺度、不隐式换范围；patch后global拟合也拒绝空观测视图。省略observed_mask时，零填充是统计输入，不会仅因缺道而触发“空观测”检查。外部predict读取已有input，若后续组件声明依赖observed则同时提供该字段；source/target可缺失，不调用trace_mask，没有根据零值识别缺失的启发式。
 
 扩展：新增参数先改TRACE_MASK_SCHEMA→validate条件/核消费→schema表；新增缺失方式定义索引、数量、位置、RNG和有效范围，再复用或扩展共享内核，维护legacy characterization。新增轮次依赖使用uses_epoch(stage)，不在worker按遍历次数随机；requires_full_gather声明执行输入边界。保持Shape/数量精确检查、缺失处监督和mask极性测试，不能为某任务复制归一化或训练循环。
 

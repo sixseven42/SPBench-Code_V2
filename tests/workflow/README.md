@@ -2,6 +2,8 @@
 
 本目录按能力归属组织验收，独立公式和共用构造在../helpers；不从其他测试模块导入。
 
+`test_supervision_roles.py`通过公开NPZ导入和训练入口验证：训练/验证目标含义不匹配时拒绝保存权重；匹配标签与只在测试集不同的标签不阻止训练；映射clean后不继承旧target的无效mask，损失历史和模型参数与无旧target的对照逐值一致。字段元信息顺序独立及fork/spawn父读锁由`training/test_loading_models.py`覆盖。
+
 运行：`.venv/bin/python -m pytest -q tests/workflow`。外部数据条件、容差规则、路径迁移和扩展方式由[测试入口](../README.md)拥有。测试生成数据使用临时目录，不入Git；仅所选外部条件显式启用真实源。
 
 `test_inference_contract.py`覆盖B阶段解释/评价组件、新旧波形配置身份、先拼接后恢复的共享状态、概率与漏检、HDF5多轴字段、采样信息混合、三个归一化范围的训练及无训练源新进程预测、公开初至CLI，以及旧初至概率拼接/取点/评价公式对照。可选旧源码只在测试加载，不参与正式运行。

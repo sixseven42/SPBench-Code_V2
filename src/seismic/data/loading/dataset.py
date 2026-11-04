@@ -102,7 +102,8 @@ class GatherDataset(Dataset):
         fields = dict(record.fields)
         specs = dict(record.specs)
         validity = dict(record.validity)
-        provenance = {**record.provenance, "fields": dict(record.provenance.get("fields", {}))}
+        source_provenance = record.provenance.get("fields", {})
+        provenance = {**record.provenance, "fields": dict(source_provenance)}
         for role, source in self.field_mapping.items():
             if source not in record.fields:
                 if self.stage == "predict" and role != self.pipeline.input_field:
@@ -120,8 +121,12 @@ class GatherDataset(Dataset):
             specs[role] = record.specs[source]
             if source in record.validity:
                 validity[role] = record.validity[source]
-            if source in provenance["fields"]:
-                provenance["fields"][role] = provenance["fields"][source]
+            else:
+                validity.pop(role, None)
+            if source in source_provenance:
+                provenance["fields"][role] = source_provenance[source]
+            else:
+                provenance["fields"].pop(role, None)
         return replace(record, fields=fields, specs=specs, validity=validity, provenance=provenance)
 
     def read_record(self, key):

@@ -309,7 +309,7 @@ retained = build_model({"name":"SCRN", "params":{
     "drop_path_rate":0.0, "input_resolution":128}})
 ```
 
-可运行小配方：configs/random_noise/smoke_{fbresnet,ffcnn,scrn}_l1.yaml；真实数据流程：configs/validation/c2a_{fbresnet,ffcnn,scrn}_l1.yaml。它们选择显式clean监督/L1及gather max_abs，仍走train/evaluate_test/predict；历史配方另在configs/reproduction，使用原MSE训练得到的正式权重，不把新的短训练结果当历史效果。输出含义由监督与解释配置声明；这些结构与L1/MSE独立组合。
+小数据短流程配方位于测试夹具：[FBResNet](../../../tests/fixtures/configs/random_noise/smoke_fbresnet_l1.yaml)、[FFCNN](../../../tests/fixtures/configs/random_noise/smoke_ffcnn_l1.yaml)、[SCRN](../../../tests/fixtures/configs/random_noise/smoke_scrn_l1.yaml)。真实数据有界流程分别见 [FBResNet](../../../configs/validation/c2a_fbresnet_l1.yaml)、[FFCNN](../../../configs/validation/c2a_ffcnn_l1.yaml)、[SCRN](../../../configs/validation/c2a_scrn_l1.yaml)，它们用于少量批次的流程验证，不是完整训练预算。以上配方选择显式clean监督/L1及gather max_abs，仍走train/evaluate_test/predict；历史配方另在configs/reproduction，使用原MSE训练得到的正式权重，不把新的短训练结果当历史效果。输出含义由监督与解释配置声明；这些结构与L1/MSE独立组合。
 
 三份实现直接复用旧库固定提交2a8525bf4de3ade09f79825c08f50877028055ec的model/common同名文件，只去旧注册并格式化；AST除注册和docstring首尾空白外一致。FBResNet/FFCNN保留旧实现注明的反馈残差/FFDNet式结构；SCRN保留旧Swin-convolution实现，不额外声称论文全部细节或未经核定的上游版本。第三方einops（MIT）和timm（Apache-2.0）通过依赖安装并保留各自分发许可，没有复制它们的源码。
 

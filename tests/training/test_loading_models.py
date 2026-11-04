@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 import torch
 from torch.utils.data import DataLoader
-from seismic.api import split_dataset
+from seismic.api import open_dataset, split_dataset, update_metadata
 from seismic.data import FieldSpec, GatherRecord
 from seismic.data.storage import write_dataset
 from seismic.data.loading import GatherDataset, collate_samples
@@ -46,7 +46,8 @@ def pipeline():
     )
 
 
-def test_worker_consistency_and_cache_bound(tmp_path):
+@pytest.mark.parametrize("context", ["fork", "spawn"])
+def test_worker_consistency_and_cache_bound(tmp_path, context):
     torch.set_num_threads(1)
     ref = paired(tmp_path)
     manifest = split_dataset(ref, {"assignment": "sequential", "counts": [1, 1, 1]})
@@ -59,13 +60,87 @@ def test_worker_consistency_and_cache_bound(tmp_path):
     dataset[0]
     assert dataset.read_count == 1 and dataset.cache_peak_bytes <= dataset.cache_bytes
     expected = list(DataLoader(dataset, batch_size=2, num_workers=0, collate_fn=collate_samples))
-    actual = list(DataLoader(dataset, batch_size=2, num_workers=2, collate_fn=collate_samples))
-    for a, b in zip(actual, expected):
-        assert a.sample_refs == b.sample_refs
-        torch.testing.assert_close(a.fields["input"], b.fields["input"], rtol=0, atol=0)
-        torch.testing.assert_close(a.structural, b.structural, rtol=0, atol=0)
-    dataset.close()
+    patch = {"gathers": {"0": {"sampling": {"dt_seconds": 0.004}}}}
+    try:
+        with pytest.raises(RuntimeError, match="in use"):
+            update_metadata(ref, patch, expected_revision=1)
+        actual = list(
+            DataLoader(
+                dataset,
+                batch_size=2,
+                num_workers=2,
+                collate_fn=collate_samples,
+                multiprocessing_context=context,
+            )
+        )
+        assert len(actual) == len(expected)
+        for a, b in zip(actual, expected):
+            assert a.sample_refs == b.sample_refs
+            torch.testing.assert_close(a.fields["input"], b.fields["input"], rtol=0, atol=0)
+            torch.testing.assert_close(a.structural, b.structural, rtol=0, atol=0)
+        # Worker cleanup must not unlock the parent's still-open reader.
+        with pytest.raises(RuntimeError, match="in use"):
+            update_metadata(ref, patch, expected_revision=1)
+        assert dataset.read_record(samples[0].key).sampling == {}
+    finally:
+        dataset.close()
     assert dataset._store is None
+    updated = update_metadata(ref, patch, expected_revision=1)
+    assert updated.revision == 2
+    with open_dataset(updated) as store:
+        assert store.read(store.keys[0]).sampling == {"dt_seconds": 0.004}
+
+
+@pytest.mark.parametrize("source_metadata", [False, True])
+@pytest.mark.parametrize("reverse_mapping", [False, True])
+def test_equal_role_mapping_preserves_source_metadata(tmp_path, source_metadata, reverse_mapping):
+    x = np.arange(16 * 16, dtype="float32").reshape(16, 16)
+    valid = np.indices(x.shape)[0] % 2 == 0
+    record = GatherRecord(
+        {"input": x, "target": x.copy(), "clean": x.copy()},
+        {
+            "input": FieldSpec(("trace", "time"), "observed"),
+            "target": FieldSpec(("trace", "time"), "noise"),
+            "clean": FieldSpec(("trace", "time"), "clean"),
+        },
+        np.arange(16),
+        validity={
+            "target": np.zeros_like(x, dtype=bool),
+            **({"clean": valid} if source_metadata else {}),
+        },
+        provenance={
+            "fields": {
+                "target": {"source": "old-target"},
+                **({"clean": {"source": "clean-source"}} if source_metadata else {}),
+            }
+        },
+    )
+    ref = write_dataset(tmp_path / "roles.h5", [record])
+    # Both aliases read the original record, regardless of mapping order.
+    mapping = {"target": "clean", "clean": "target"}
+    if reverse_mapping:
+        mapping = dict(reversed(list(mapping.items())))
+    dataset = GatherDataset(ref, (), pipeline(), stage="train", field_mapping=mapping)
+    try:
+        with open_dataset(ref) as store:
+            key = store.keys[0]
+        mapped = dataset.read_record(key)
+        assert mapped.specs["target"].meaning == "clean"
+        assert mapped.specs["clean"].meaning == "noise"
+        np.testing.assert_array_equal(mapped.validity["clean"], record.validity["target"])
+        assert mapped.provenance["fields"]["clean"] == {"source": "old-target"}
+        if source_metadata:
+            np.testing.assert_array_equal(mapped.validity["target"], valid)
+            assert mapped.provenance["fields"]["target"] == {"source": "clean-source"}
+        else:
+            assert "target" not in mapped.validity
+            assert "target" not in mapped.provenance["fields"]
+        with open_dataset(ref) as store:
+            original = store.read(key)
+            assert original.provenance == record.provenance
+            np.testing.assert_array_equal(original.validity["target"], record.validity["target"])
+    finally:
+        dataset.close()
 
 
 @pytest.mark.parametrize(

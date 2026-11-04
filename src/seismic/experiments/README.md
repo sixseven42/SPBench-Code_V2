@@ -89,13 +89,15 @@
 
 ## 最小与真实例子
 
+下面的批量 YAML 按保存在 `configs/batch/` 下编写，相对路径指向[小型教学配方](../../../examples/tutorial/blending.yaml)。先用 `python examples/tutorial/prepare.py --output /path/to/tutorial-data` 生成教学数据，再将 runtime 的 `profiles.default.sources.prepared` 绑定到生成的 `paired_clean.h5`。该配方只训练一轮、最多两批，用于检查批量流程，不代表真实混叠压制效果。
+
 ```yaml
 format: seismic-next-batch
 schema_version: 1
 jobs:
 - id: train42
   name: train
-  params: {config: ../blending/smoke_unet.yaml, seed: 42}
+  params: {config: ../../examples/tutorial/blending.yaml, seed: 42}
 - id: test42
   name: test
   params:
@@ -113,7 +115,7 @@ result = run_batch("configs/batch/two_seeds.yaml", runtime={
 print(result.jobs)
 ```
 
-两seed示例是四项显式train/test，不做隐式笛卡尔积展开。seed只替换实验的experiment.seed；划分、噪声、缺道种子仍由原配置单独声明，避免重复seed实验悄悄改变测试总体。每项完整解析配置被冻结，原实验YAML不改写。
+上面的 Python 使用[两seed示例](../../../configs/batch/two_seeds.yaml)，同样引用这份教学配方；`/data/paired.h5` 应替换为生成的 `paired_clean.h5` 路径。它是四项显式train/test，不做隐式笛卡尔积展开。seed只替换实验的experiment.seed；划分、噪声、缺道种子仍由原配置单独声明，避免重复seed实验悄悄改变测试总体。每项完整解析配置被冻结，原实验YAML不改写。
 
 真实例子为[configs/batch/c5_blending.yaml](../../../configs/batch/c5_blending.yaml)：已有T02_mod配对，先小U-Net两次更新，再完整43集测试；runtime绑定prepared到导入后的HDF5。数据含义/形状/恢复与评价继续见[混叠配置](../../../configs/blending/README.md)。两个seed和额外无标签输入的真实批量执行证据见D1报告（维护资料不随本仓库分发）。
 

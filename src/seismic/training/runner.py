@@ -226,15 +226,17 @@ def train(config, *, runtime=None):
         datasets.extend([train_data, val_data])
         # Check declared existing target meaning. Constructed targets carry their
         # explicit pipeline semantics and are not inferred from numerical values.
-        for key in {s.key for s in manifest.members["train"]}:
-            record = mapper.read_record(key)
-            if (
-                "target" in record.specs
-                and record.specs["target"].meaning != cfg["task"]["target_meaning"]
-            ):
-                raise ValueError(
-                    "Declared target meaning disagrees with stored FieldSpec; correct role mapping or task semantics"
-                )
+        for part in ("train", "validation"):
+            for key in dict.fromkeys(s.key for s in manifest.members[part]):
+                record = mapper.read_record(key)
+                if (
+                    "target" in record.specs
+                    and record.specs["target"].meaning != cfg["task"]["target_meaning"]
+                ):
+                    raise ValueError(
+                        f"Declared target meaning disagrees with stored FieldSpec in {part} "
+                        f"at {key}; correct role mapping or task semantics"
+                    )
         best_path = None
         if "resume" in rt and "checkpoint_interval" in cfg["trainer"]["params"] and best_epoch >= 0:
             companion = best_companion(rt["resume"], checkpoint)

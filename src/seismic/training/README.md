@@ -142,7 +142,7 @@ components.py 拥有 loss/optimizer/scheduler/input/output 注册器与参数定
 
 ## 生命周期与接口
 
-`train(config, *, runtime=None)`（config 必填 YAML/dict/ResolvedConfig；runtime 默认 None）复用 config resolver，创建新 output_dir，按已有来源划分，拟合训练状态，构造共享 Dataset 和模型。target 显式角色必须存在或由有序 target 步骤构造；已存在 FieldSpec.meaning 必须匹配 task.target_meaning。
+`train(config, *, runtime=None)`（config 必填 YAML/dict/ResolvedConfig；runtime 默认 None）复用 config resolver，创建新 output_dir，按已有来源划分，拟合训练状态，构造共享 Dataset 和模型。target 显式角色必须存在或由有序 target 步骤构造；训练集和验证集中映射后的已存 target，其 FieldSpec.meaning 都必须匹配 task.target_meaning。不匹配在首轮训练及保存权重前报错，指出集合和道集身份，避免用错误含义的验证标签选择最佳模型。测试集标签不参与训练或选模，其校验由独立测试入口负责。
 
 `run_epoch(model, loader, config, device, *, optimizer=None, limit=None)` 前四参数必填；optimizer=None 为验证，limit=None 不限制 batch。返回 loss、terms、aggregation、valid_elements、skipped_batches、updates 和 network 域。每个损失通过population明确前向前资格，现有监督损失在无有效目标时跳过，避免BatchNorm统计更新；整轮无有效目标明确报错。valid_elements保留为资格位置数诊断，不作为所有子项的统一分母，真实分母在terms中。
 

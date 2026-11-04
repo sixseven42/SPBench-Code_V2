@@ -1,0 +1,395 @@
+# T02_mod：用 ResUNet 压制混叠
+
+读取已经伪分离的混叠观测和干净标签，使用 ResUNet 直接预测干净共接收点道集。完整实验配置是 [t02_mod_res_unet.yaml](../../configs/blending/t02_mod_res_unet.yaml)，以下节选均来自它，每节先说明本实验的选择，再给输入、命令、配置和输出。
+
+本页提供正式预算的操作方法：**200 轮训练**。目前已通过真实数据短流程验证，尚未完成这份配置的完整 200 轮训练，因此本页不列完整训练指标和曲线。运行后查看自己的产物，旧权重的历史指标不作为本实验结果。
+
+## 准备与完整命令
+
+**数据下载：待补充下载链接。** 先准备下节列出的原文件，放到 `/data/blending/`。仓库不包含这些数据或权重。先完成[安装](../installation.md)，所有命令在仓库根目录、已激活的环境中执行。
+
+复制现成导入及[运行模板](../../configs/runtime/README.md)，按第 1、2 节填写本机路径：
+
+```bash
+cp configs/blending/import_pair.yaml configs/runtime/blending-import.local.yaml
+cp configs/runtime/train-runtime.yaml configs/runtime/blending-train.local.yaml
+cp configs/runtime/test-runtime.yaml configs/runtime/blending-test.local.yaml
+cp configs/runtime/predict-runtime.yaml configs/runtime/blending-predict.local.yaml
+```
+
+`*.local.yaml` 已被 Git 忽略。科学参数仍使用上面链接的正式文件；runtime 只填写机器路径和资源。填好后，完整主线为：
+
+```bash
+seismic-import configs/runtime/blending-import.local.yaml
+
+CUDA_VISIBLE_DEVICES=0 seismic-train configs/blending/t02_mod_res_unet.yaml --runtime configs/runtime/blending-train.local.yaml
+
+CUDA_VISIBLE_DEVICES=0 seismic-test results/t02-mod-res-unet/train/best.pt --manifest results/t02-mod-res-unet/train/split_manifest.json --preparation existing --runtime configs/runtime/blending-test.local.yaml
+
+seismic-collect results/t02-mod-res-unet/train results/t02-mod-res-unet/test --output-dir results/t02-mod-res-unet/report
+```
+
+导入文件和各运行目录必须是新路径。再次训练可以复用已准备的 HDF5，但需换一个结果目录名，并同步后续命令中的路径。当前没有独立预处理 CLI：训练和测试按配置执行处理流水线。
+
+## 1. 读取与组织数据
+
+**本实验的选择：** 保持原文件顺序，每 270 道组成一个共接收点道集，共 386 集；每集 270×2000，采样间隔 2 ms。每个道集内接收点固定，FFID 随道变化，所以它不是一个炮集。
+
+**输入：** `T02_pseudo_deblended_common_receiver_mod.sgy`、`T02_forwarding_acoustic_common_receiver.sgy`。把 `configs/runtime/blending-import.local.yaml` 填为：
+
+```yaml
+sources:
+  input:
+    path: /data/blending/T02_pseudo_deblended_common_receiver_mod.sgy # 改成本机已有数据的绝对路径
+    format: segy                        # 原始文件格式
+    meaning: observed                   # 该字段的物理含义
+  target:
+    path: /data/blending/T02_forwarding_acoustic_common_receiver.sgy # 改成本机已有数据的绝对路径
+    format: segy                        # 原始文件格式
+    meaning: clean                      # 该字段的物理含义
+    related_to: input                   # 与此输入逐道逐点对齐
+primary_source: input                   # 以此来源确定道集组织、道头与采样
+organization:
+  name: fixed_traces  # 按固定道数组织道集
+  params:
+    traces_per_gather: 270              # 每个道集固定的道数
+headers:
+- name: ffid  # 保存炮号字段
+  byte: 9                               # 道头起始字节，从 1 计数
+  dtype: int32                          # 道头的整数类型
+- name: source_x  # 震源原始 X 坐标
+  byte: 73                              # 道头起始字节，从 1 计数
+  dtype: int32                          # 道头的整数类型
+- name: source_y  # 震源原始 Y 坐标
+  byte: 77                              # 道头起始字节，从 1 计数
+  dtype: int32                          # 道头的整数类型
+- name: receiver_x  # 接收点原始 X 坐标
+  byte: 81                              # 道头起始字节，从 1 计数
+  dtype: int32                          # 道头的整数类型
+- name: receiver_y  # 接收点原始 Y 坐标
+  byte: 85                              # 道头起始字节，从 1 计数
+  dtype: int32                          # 道头的整数类型
+output: /data/blending/pair.h5          # 新字段名或输出文件路径
+```
+
+```bash
+seismic-import configs/runtime/blending-import.local.yaml
+```
+
+**样本与标签的选择：** input 是 T02_mod 伪分离混叠观测，target 是对应干净波形。直接使用已有配对，不在训练入口重新模拟混叠，也不生成高斯噪声或缺道 mask。网络直接预测 clean，输出后不再从 input 相减。
+
+**输出：** `/data/blending/pair.h5`，含 `input` 和 `target`。 文件保留原幅值、采样和道位置，还没有划分、归一化或切 patch。导入 YAML 内的相对路径按配置所在目录解释，所以这里使用绝对数据路径；采样从 SEG-Y 读取，不手工改成其他间隔。
+
+## 2. 设置本机资源
+
+**本实验的选择：** 用单张 GPU，路径和资源与科学参数分开。`CUDA_VISIBLE_DEVICES=0` 选择可见 GPU；runtime 的 `device: cuda` 让程序使用 GPU。若使用 CPU，改为 `cpu` 并去掉命令前的设备选择。
+
+**输入：** 第 1 节的 `pair.h5`。填写 `configs/runtime/blending-train.local.yaml`：
+
+```yaml
+sources:
+  prepared: /data/blending/pair.h5  # 已准备好的 HDF5，匹配 data.source_alias
+output_dir: results/t02-mod-res-unet/train  # 本次操作独立的新输出目录
+device: cuda  # 使用 GPU；也可按机器改为 cpu
+num_workers: 2  # 数据加载子进程数
+cache_bytes: 268435456  # 每个 worker 的缓存预算，256 MiB
+num_threads: 2  # PyTorch CPU 计算线程数
+```
+
+填写 `configs/runtime/blending-test.local.yaml`：
+
+```yaml
+output_dir: results/t02-mod-res-unet/test  # 本次操作独立的新输出目录
+device: cuda  # 使用 GPU；也可按机器改为 cpu
+num_threads: 2  # PyTorch CPU 计算线程数
+```
+
+填写 `configs/runtime/blending-predict.local.yaml`，供最后的新数据预测使用：
+
+```yaml
+output_dir: results/t02-mod-res-unet/predict  # 本次操作独立的新输出目录
+device: cuda  # 使用 GPU；也可按机器改为 cpu
+num_threads: 2  # PyTorch CPU 计算线程数
+```
+
+**输出：** 三份运行 YAML，本节没有生成波形或权重。runtime 相对路径按命令启动目录解析；test 的数据来源由 `--manifest` 指定，predict 则由命令中的 HDF5 路径指定。
+
+正式 batch 较大，需要相应显存。资源模板不承诺原 batch 在所有 GPU 都能运行；如需减小 batch，应复制实验配置、修改 `experiment.name` 和 `trainer.params.batch_size`，并为新设置保留独立结果。
+
+## 3. 划分与预处理
+
+### 3.1 划分完整数据
+
+**本实验的选择：** 按完整共接收点道集的顺序分为 300／43／43，测试是零基编号 343—385。这样同一集的重叠 patch 不会跨集合。不能直接把这里改成按 FFID 分炮，因为单个道集包含多个炮号。
+
+**输入：** 已准备的 HDF5。**执行命令：** 第 4 节 `seismic-train` 会先按下面配置完成划分，不需另写划分脚本。
+
+```yaml
+data:
+  source_alias: prepared                # 在 runtime.sources 中查找同名数据路径
+  roles:                                # 左边是实验角色，右边是 HDF5 字段名
+    input: input
+    target: target
+  split:
+    unit: gather                        # 按整道集或完整字段组分配
+    assignment: sequential              # 顺序、随机或明确指定成员
+    counts: [300, 43, 43]               # 训练、验证、测试的单位数量
+```
+
+| 集合 | 完整道集或接收段数 | patch 数 |
+| --- | ---: | ---: |
+| 训练 | 300 | 18000 |
+| 验证 | 43 | 2580 |
+| 测试 | 43 | 2580 |
+
+**输出：** 训练目录中的 `split_manifest.json`，记录实际成员；表中的 patch 由下一步构建，不是划分算法重新分配的单位。
+
+### 3.2 构建网络样本
+
+**本实验的选择：** 使用 **当前道集 input 的 max_abs → 切 patch**。每个完整道集独立求尺度，input/target 共用，缩放依据始终是输入。与全局归一化不同，新输入会按自身道集重新计算局部尺度，不依赖训练总体统计。没有时间增益或额外裁幅。
+
+```yaml
+data_pipeline:
+- id: scale                             # 当前处理步骤的唯一标识
+  name: normalize  # 对指定字段归一化
+  params:
+    method: max_abs                     # 归一化公式
+    scope: gather                       # 统计范围：训练总体或当前完整道集
+    state_source: input                 # 只用该输入字段计算统计量
+    apply_to: [input, target]           # 哪些字段接受这一步处理
+    epsilon: 1.0e-06                    # 分母下限或指标稳定项，具体作用见正文
+- id: windows                           # 当前处理步骤的唯一标识
+  name: patchify  # 切成固定大小的窗口
+  params:
+    size: [128, 256]                    # patch 的道数、时间样点数
+    stride: [64, 128]                   # 道方向、时间方向的窗口步长
+```
+
+上述列表从上到下执行。每个样本是 `[道,时间]`，组成 batch 后为 float32 `[B,1,128,256]`。输入和目标的预处理由 `apply_to` 明确指定，不能把标签自动当作归一化统计来源。
+
+原 HDF5 的 target 保留原幅值；预处理只改变读入的样本副本，所以测试仍能用同名 target 做独立原幅值评价。每个道集切成 60 个 patch。
+
+**输出：** 内存中的处理后样本、状态与 patch，原 HDF5 不变；不额外保存一份完整的“归一化数据集”。全局状态如有拟合，会随 checkpoint 保存。
+
+## 4. 训练与验证
+
+**本实验的选择：** 单通道 ResUNet，基础通道数 32、四级下采样，残差块用于特征学习。它的监督目标是干净波形，网络名称中的 residual 不表示最终必须做 input−prediction。
+
+实验名称、任务含义和随机种子由这几项声明：
+
+```yaml
+format: seismic-next-experiment         # 实验配置格式
+schema_version: 1                       # 配置版本
+experiment:                             # 本次实验的名称和随机种子
+  name: t02_mod_res_unet_seed42_v3  # 本实验标识，改变科学设置时另起名称
+  seed: 42                              # 固定随机过程，具体用途见本节说明
+task:
+  name: blending  # 任务类别：混叠压制
+  target_meaning: clean                 # 训练标签的物理含义
+  output_meaning: clean                 # 解释及恢复后的最终输出含义
+```
+
+网络及字段映射：
+
+```yaml
+model:
+  name: res_unet  # 使用残差块的 U-Net 波形模型
+  params:
+    in_channels: 1                      # 网络输入通道数
+    out_channels: 1                     # 网络输出通道数
+    base_channels: 32                   # 基础特征通道数
+    depth: 4                            # 网络深度，具体含义见本节网络说明
+model_input:
+  name: field_mapping  # 把数据字段传给模型参数
+  params:
+    fields:                             # 模型参数到样本字段的映射
+      x: input                          # 网络的 x 参数读取 input
+model_output:
+  name: tensor  # 模型输出为单个主张量
+  params: {}
+```
+
+`field_mapping` 把样本 input 传给模型参数 x；`tensor` 表示模型直接返回主预测张量，`params: {}` 表示该组件没有额外参数。
+
+**损失与优化的选择：** 使用归一化域 MSE，AdamW 学习率 0.0001、权重衰减 0.00001，训练 200 轮，余弦调度最低学习率 0.000001。训练和推理 batch 均为 320。这些参数沿用所选实验，教程不将其描述为所有数据的最优组合。
+
+```yaml
+loss:
+  name: mse  # 归一化预测与目标的均方误差
+  params: {}
+optimizer:
+  name: adamw  # AdamW 优化器
+  params:
+    lr: 0.0001                          # 初始学习率
+    weight_decay: 1.0e-05               # 权重衰减系数
+scheduler:
+  name: cosine  # 按余弦曲线调整学习率
+  params:
+    min_lr: 1.0e-06                     # 余弦调度的最低学习率
+    t_max: 200                          # 余弦调度的总轮数
+trainer:
+  name: supervised  # 公共监督训练器
+  params:
+    validation_interval: 10             # 每多少个完整 epoch 验证；末轮也验证
+    epochs: 200                         # 完整训练轮数
+    batch_size: 320                     # 每批 patch 数；训练与推理分别设置
+    shuffle: true                       # 训练时打乱 patch 顺序
+    grad_clip: 1.0                      # 梯度范数裁剪上限
+    max_train_batches: null             # null 表示每轮不截断训练批数
+    max_validation_batches: null        # null 表示不截断验证批数
+    checkpoint_interval: 20             # 周期权重间隔；末轮也保存
+```
+
+**输入：** 当前实验 YAML、train runtime 和划分后的样本。执行一次训练命令即可同时完成第 3 节：
+
+```bash
+CUDA_VISIBLE_DEVICES=0 seismic-train configs/blending/t02_mod_res_unet.yaml --runtime configs/runtime/blending-train.local.yaml
+```
+
+`max_train_batches` 与 `max_validation_batches` 为 null，表示遍历完整集合；训练打乱 patch，验证有序。每 10 轮及末轮完整验证，以验证损失选择 best，测试集不参与选择。
+
+**输出：** `results/t02-mod-res-unet/train/`。
+
+| 文件 | 用途 |
+| --- | --- |
+| `best.pt` | 验证损失最低的权重，供 test/predict 使用 |
+| `epoch_NNNN.pt` | 每 20 轮及末轮保存；编号从 0 开始 |
+| `history.json`、`run.log` | 每轮损失与训练日志 |
+| `split_manifest.json` | 实际集合成员与来源 |
+| `resolved_config.yaml` | 含默认值的实际配置，便于核对 |
+| `loss_curve.png`、`metrics_curve.png` | 损失曲线与整集原幅值指标曲线 |
+| `visualizations/epoch_NNNN.png` | 定期抽取的验证 patch 四联图 |
+
+每 5 轮保存一张验证 patch 图并更新曲线，每 10 轮重建训练和验证完整道集计算指标；`max_gathers: null` 表示全部道集，因此监控会增加运行时间。监控不读取测试集。周期保存与 best 分开：best 在验证改善时立即更新。
+
+保存与显示配置如下；`max_figures` 限制推理图片数，不限制预测或评价数量。
+
+```yaml
+outputs:
+  name: hdf5  # 用 HDF5 保存数值预测
+  params:
+    max_figures: 5                      # 最多生成多少张测试或预测道集图
+    comparison_layout: residual         # residual 显示输入、预测、参考、残差四幅图
+    training_monitor:
+      sample_interval: 5                # 每多少轮保存一张验证 patch 示例图
+      curve_interval: 5                 # 每多少轮更新曲线；结束时也更新
+      metric_interval: 10               # 每多少轮重建训练和验证道集计算指标
+      seed: 42                          # 固定随机过程，具体用途见本节说明
+      max_gathers: null                 # null 表示监控全部训练和验证道集
+```
+
+## 5. 测试、恢复与评价
+
+**本实验的选择：** 使用验证最优 `best.pt`，对原来留出的 43 个共接收点测试道集，共 2580 个 patch 测试。
+
+**输入：** 权重、训练保存的划分清单，以及清单引用的数据文件。
+
+```bash
+CUDA_VISIBLE_DEVICES=0 seismic-test results/t02-mod-res-unet/train/best.pt --manifest results/t02-mod-res-unet/train/split_manifest.json --preparation existing --runtime configs/runtime/blending-test.local.yaml
+```
+
+`--preparation existing` 表示直接使用文件中已有的 input 和评价参考。权重已经绑定模型和处理配置，因此此命令不再传训练 YAML，也不再次训练。
+
+**预测与恢复的选择：** 读取已有混叠 input，按该道集输入尺度归一化并切片。ResUNet 直接输出归一化 clean；逐 patch 乘回尺度后重叠平均，恢复 270×2000 原幅值道集。随后与未变换的 target 评价，**不进行输入减预测**。
+
+```yaml
+inference:
+  batch_size: 320                       # 每批 patch 数；训练与推理分别设置
+  restore_field: target                 # 按该字段的处理链逆变换预测
+  kind: signal                          # 目标构造或恢复方式，见本节说明
+```
+
+**评价的选择：** 所有指标都在恢复后的**原幅值**上，与 `target` 比较。先逐道集计算，再对道集等权汇总。采样间隔采用来源真实 **2 ms**。
+
+- MSE、MAE 衡量波形误差，SNR 衡量信号与误差能量关系；PSNR 峰值取有效参考的最大绝对值。
+- EB-WSE 在参考非零样点中按平滑后的能量排名分成 5–20、20–40、40–70、70–100 百分位区间，分别报告 SNR 和归一化误差 NE，用于观察弱信号损伤；区间不是幅值百分比，最低 0–5% 不在这四个区间内。
+- FB-FRE 从参考频谱确定有效频段，按 20%／30%／30%／20% 带宽分成 low/mid/high/very_high，分别报告 SNR、NE 和参考频带能量占比；能量占比描述参考信号的频谱分布，不是预测与参考的能量比。真实 dt 决定 Hz 坐标。
+- 四项整体指标、八项能量带指标、十二项频带指标共 24 项，另有输入侧指标和差值 delta（统一为预测指标减输入指标）。MSE/MAE/NE 的负差值表示下降，SNR/PSNR 的正差值表示提升。`epsilon` 用于分带稳定项；非有限值单独标记，不能当作 0。
+
+完整字段和公式见[评价参数](../reference/results.md#evaluationwaveform_full)。
+
+```yaml
+evaluation:
+  name: waveform_full  # 原幅值整体及分带波形评价
+  params:
+    reference_field: target             # 原幅值评价参考，或指定到时标签
+    input_field: input                  # 原幅值观测，用于输入指标及改善量
+    metrics: [mse, mae, snr, psnr]      # 要报告的指标
+    energy_bins: [[5, 20], [20, 40], [40, 70], [70, 100]] # 按参考能量排名的百分位区间
+    energy_smooth_sigma: 1.0            # 参考能量图的平滑尺度，单位为样点
+    frequency_bands: true               # 开启频带评价
+    frequency_threshold: 0.001          # 有效频带的相对谱功率阈值
+    frequency_ratios: [0.2, 0.3, 0.3, 0.2] # 有效频段的四个带宽比例
+    frequency_names: [low, mid, high, very_high] # 与比例一一对应的频带名称
+    epsilon: 1.0e-08                    # 分母下限或指标稳定项，具体作用见正文
+```
+
+**输出：** `results/t02-mod-res-unet/test/`。
+
+| 文件 | 内容 |
+| --- | --- |
+| `predictions.h5` | 全部原幅值 clean 预测、来源位置、覆盖与有效性 |
+| `metrics.json` | 总体汇总及逐道集指标、有效数量 |
+| `metrics.csv` | 可用表格软件打开的逐道集指标 |
+| `gather_00000.png` 等 | 最多五张输入、预测、参考和残差图 |
+
+最简单的查看方式是打开 PNG 和 CSV；数值读取示例：
+
+```python
+import json
+from seismic.outputs import read_predictions
+
+root = "results/t02-mod-res-unet/test"
+with open(root + "/metrics.json") as handle:
+    print(json.load(handle)["summary"])
+first = next(iter(read_predictions(root + "/predictions.h5")))
+print(first.prediction.shape, first.domain)  # [trace,time], original_amplitude
+```
+
+## 6. 汇总并查看本次结果
+
+**本实验的选择：** 将训练记录和测试结果放在一起查看。损失曲线看训练过程，原幅值指标看整体误差，波形与残差图检查局部信号是否受损。这些产物需要实际运行产生，本页不放其他配置的结果图充当本次结果。
+
+**输入：** 已完成的 train 和 test 目录。
+
+```bash
+seismic-collect results/t02-mod-res-unet/train results/t02-mod-res-unet/test --output-dir results/t02-mod-res-unet/report
+```
+
+**输出：** `results/t02-mod-res-unet/report/results.csv`、`results.json` 和 `results.md`。汇总只读取已有产物，不重新推理或计算新指标；更多读取方式见[结果说明](../results.md)。
+
+## 7. 可选：预测自己的新数据
+
+**本节的选择：** 复用权重与处理设置，直接预测全部新输入，不重新划分、训练或生成标签。
+
+**输入：** 准备原幅值 `new_input.npy`，形状为 `[道集数,道数,时间样点数]`，或单集二维 `[道数,时间样点数]`。它应是与本实验数据组织相符的已有观测，不需要噪声或干净标签。
+
+将下面保存为 `configs/runtime/blending-external-import.local.yaml`。本例填写相同的采样信息；自己的数据应改成真实 dt/t0。
+
+```yaml
+sources:
+  input:
+    path: /data/blending/new_input.npy  # 改成本机已有数据的绝对路径
+    format: npy                         # 原始文件格式
+    meaning: observed                   # 该字段的物理含义
+primary_source: input                   # 以此来源确定道集组织、道头与采样
+organization:
+  name: array  # 数组第一轴为道集；二维数组视为一集
+  params: {}
+metadata:
+  dt_seconds: 0.002                     # 实际采样间隔，单位秒
+  t0_seconds: 0.0                       # 第一个采样点的实际时间，单位秒
+output: /data/blending/external.h5      # 新字段名或输出文件路径
+```
+
+```bash
+seismic-import configs/runtime/blending-external-import.local.yaml
+
+CUDA_VISIBLE_DEVICES=0 seismic-predict results/t02-mod-res-unet/train/best.pt /data/blending/external.h5 --runtime configs/runtime/blending-predict.local.yaml
+```
+
+**输出：** `results/t02-mod-res-unet/predict/` 的数值预测和图片。波形按权重绑定的逆处理恢复到原幅值。没有评价参考时，指标状态为 `not_applicable`，不生成虚假的零分。新数据的效果需结合相应参考判断。
+
+## 参数与进一步阅读
+
+完整设置始终以 [t02_mod_res_unet.yaml](../../configs/blending/t02_mod_res_unet.yaml) 为准。类型、默认值和约束见[导入/划分](../reference/data.md)、[预处理](../reference/processing.md)、[模型](../reference/models.md)、[训练](../reference/training.md)、[推理/评价/输出](../reference/results.md)。想使用旧权重时，另看[本任务历史推理入口](../../configs/reproduction/blending/README.md)；普通训练配置不负责转换旧 checkpoint。

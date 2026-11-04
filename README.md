@@ -20,6 +20,7 @@ NPY / NPZ / SEG-Y → HDF5道集 → 数据划分与预处理 → 训练与验�
 | --- | --- |
 | 第一次使用，先跑通流程 | [U-Net随机噪声压制](docs/examples/random_noise.md)，含完整命令、配置讲解和实际运行图 |
 | 查看完整规模的实验结果 | [SEG C3 U-Net 50轮实验](docs/examples/segc3_random_noise.md)：训练曲线、完整测试及局限 |
+| 按正式配置学习其他五类任务 | [插值、面波、多次波、混叠、初至的逐步教程](docs/tasks.md#五类任务的完整配置教程) |
 | 用自己的数据做实验 | [数据准备](docs/data.md) → [配置选择](configs/README.md) → [运行命令](docs/running.md) |
 | 使用已有历史权重 | [按六任务选择历史推理配置](configs/reproduction/README.md) |
 | 添加网络、损失或处理组件 | [扩展教程](docs/development/extending.md)与[模块接口](docs/development/README.md#已实现模块与扩展入口) |

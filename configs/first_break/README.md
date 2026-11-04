@@ -1,5 +1,7 @@
 # 初至概率与到时首批配方
 
+逐步操作见[本任务完整配置教程](../../docs/examples/halfmile_first_break.md)：每节说明实验选择、执行命令、参数和输出产物。
+
 ## 正式实验入口
 
 本轮完整预算配置如下；使用前阅读[旧新差异与待审项](CONFIG_DIFFERENCES.md)。小例子和validation配置继续保留供测试，不作为正式参数依据。
@@ -62,19 +64,15 @@ seismic-predict /runs/experiment/train/best.pt /data/new_input.h5 --runtime pred
 
 上述流程和训练超参基本共用；模型、多输出损失与STUNet保存周期不同。STUNet的patch_size4是网络内部投影尺寸，不是数据patch的128×512。默认qkv_bias=true、drop_rate/attn_drop_rate=0经schema核对；完整参数定义见[模型模块](../../src/seismic/models/first_break/README.md)。
 
-导入使用已有[import_halfmile.yaml](import_halfmile.yaml)，runtime绑定真实路径；不用手填SHA：
-
-```yaml
-# import-runtime.yaml
-sources:
-  input: /data/Halfmile_valid.sgy
-  target: /data/Halfmile_valid_mask.sgy
-output: /work/halfmile.h5
-```
+导入使用已有[import_halfmile.yaml](import_halfmile.yaml)。复制到本机文件，填写其中 sources.input.path、sources.target.path 和 output：
 
 ```bash
-seismic-import configs/first_break/import_halfmile.yaml --runtime import-runtime.yaml
+cp configs/first_break/import_halfmile.yaml configs/runtime/first_break-import.local.yaml
+# Edit the copied YAML paths before importing.
+seismic-import configs/runtime/first_break-import.local.yaml
 ```
+
+`seismic-import` 直接读取导入 YAML，没有 `--runtime` 参数；训练/测试/预测才使用各自 runtime。完整注释例子见上方教程。
 
 将train runtime的prepared指向上述HDF5即可执行本页训练命令。标签-1不是合法有效值，应先明确转成label validity；不能把新外部数据的全零语义自动解释成已知无初至或标注缺失。七份Halfmile seed42旧权重使用[历史入口](../reproduction/README.md)，完整测试69炮/549段/3236patch；新正式评价与旧patch评价分开。首次逐项审计见任务报告（维护资料不随本仓库分发）；用户随后确认的v4标签修订及重验见标签有效性报告（维护资料不随本仓库分发）。均不代表完成20轮重训。
 

@@ -1,5 +1,7 @@
 # 多次波监督配方
 
+逐步操作见[本任务完整配置教程](../../docs/examples/total_nodw_multiples.md)：每节说明实验选择、执行命令、参数和输出产物。
+
 ## 正式实验入口
 
 本轮完整预算配置如下；使用前阅读[旧新差异与待审项](CONFIG_DIFFERENCES.md)。小例子和validation配置继续保留供测试，不作为正式参数依据。
@@ -70,19 +72,15 @@ DNNDAT教学在`examples/tutorial/multiples.yaml`；SAGAN回归配置在`tests/f
 
 输入HDF5字段为 `input`=观测、`target`=噪声标签、`clean`=独立干净评价参考；均为float32 `[trace,time]`，标签关系与有效性必须明确。clean不参与模型输入或归一化统计；只有input的新数据可直接predict，不划分、不训练。evaluate_test要求有效clean参考。
 
-真实源 `total_nodw.sgy` 与 `multiples.sgy` 均为638炮×638道×1976点，dt=.004秒。`import_pair.yaml` 只导入已有字段、每638道一组并保留FFID；实际文件路径在runtime中填写：
-
-```yaml
-# import-runtime.yaml
-sources:
-  input: /data/total_nodw.sgy
-  target: /data/multiples.sgy
-output: /work/multiples_pair.h5
-```
+真实源 `total_nodw.sgy` 与 `multiples.sgy` 均为638炮×638道×1976点，dt=.004秒。`import_pair.yaml` 只导入已有字段、每638道一组并保留FFID。复制模板后修改 sources.input.path、sources.target.path 和 output：
 
 ```bash
-seismic-import configs/multiples/import_pair.yaml --runtime import-runtime.yaml
+cp configs/multiples/import_pair.yaml configs/runtime/multiples-import.local.yaml
+# Edit the copied YAML paths before importing.
+seismic-import configs/runtime/multiples-import.local.yaml
 ```
+
+`seismic-import` 直接读取导入 YAML，没有 `--runtime` 参数。之后用[共用参考准备示例](../../examples/paired_noise/README.md)生成 clean；完整命令见上方教程。
 
 已确认本数据是相加关系，clean可显式派生到新副本；不重写原始文件：
 

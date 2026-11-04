@@ -17,9 +17,15 @@
 | 从干净数据合成噪声并训练 | [U-Net 随机噪声压制](examples/random_noise.md) |
 | 查看真实规模的完整训练与结果 | [SEG C3 U-Net：50轮实验](examples/segc3_random_noise.md)，下载入口暂留占位 |
 | 使用已有输入与标签 | [配对数据小例子](quickstart.md) |
-| 选择插值、混叠、面波、多次波或初至任务 | [六任务指南](tasks.md)与[正式实验配置](../configs/README.md) |
+| 重建缺失道 | [SEG C3 U-Net 插值](examples/segc3_interpolation.md) |
+| 压制面波 | [SEG C3 DnCNN 面波](examples/segc3_ground_roll.md) |
+| 压制多次波 | [total_nodw Attention U-Net](examples/total_nodw_multiples.md) |
+| 压制混叠 | [T02_mod ResUNet](examples/t02_mod_blending.md) |
+| 拾取初至 | [Halfmile ResUNet](examples/halfmile_first_break.md) |
 | 用已有历史权重推理 | [按六任务选择历史配置](../configs/reproduction/README.md) |
 | 使用独立训练或采样流程 | [特殊方法](../configs/special/README.md) |
+
+五篇任务教程按指定正式配置讲解完整操作；目前未展示其完整预算训练的结果。小数据流程与任务选择见[六任务指南](tasks.md)，其他网络见[正式实验配置](../configs/README.md)。
 
 ## 使用指南
 

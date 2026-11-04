@@ -2,6 +2,20 @@
 
 六类任务共用train/test/predict入口。先明确输入、监督目标、最终输出和评价参考，再选网络；任务名本身不会替你生成标签、mask或专用训练器。下表的短例子可直接配合[教学数据](../examples/tutorial/README.md)运行。
 
+## 五类任务的完整配置教程
+
+每篇先说明本实验的选择及理由，再按输入、命令、配置和产物展开。正式预算为波形任务200轮、初至20轮；教程不把已有短流程验证当作完整训练结果。
+
+| 任务 | 教程 | 选定配置 |
+| --- | --- | --- |
+| 插值 | [SEG C3 U-Net](examples/segc3_interpolation.md) | [segc3_unet.yaml](../configs/interpolation/segc3_unet.yaml) |
+| 面波 | [SEG C3 DnCNN](examples/segc3_ground_roll.md) | [segc3_dncnn_level1.yaml](../configs/ground_roll/segc3_dncnn_level1.yaml) |
+| 多次波 | [total_nodw Attention U-Net](examples/total_nodw_multiples.md) | [total_nodw_atten_unet.yaml](../configs/multiples/total_nodw_atten_unet.yaml) |
+| 混叠 | [T02_mod ResUNet](examples/t02_mod_blending.md) | [t02_mod_res_unet.yaml](../configs/blending/t02_mod_res_unet.yaml) |
+| 初至 | [Halfmile ResUNet](examples/halfmile_first_break.md) | [halfmile_res_unet.yaml](../configs/first_break/halfmile_res_unet.yaml) |
+
+随机噪声另有[SEG C3 U-Net 50轮实验及结果](examples/segc3_random_noise.md)。
+
 ## 可运行的小例子
 
 | 场景 | 科学配置 | 教学数据 / runtime前缀 | test preparation |

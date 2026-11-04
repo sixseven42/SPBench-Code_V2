@@ -1,8 +1,23 @@
-# 数据划分：对照配置选择训练、验证和测试成员
+# 2. 数据筛选与划分
 
 划分决定哪些数据用于训练、哪些用于选择权重、哪些留作最终测试。它不改变波形，也不负责切 patch。普通训练在 `seismic-train` 内自动完成划分；你主要填写实验配置的 `data.split`。
 
 本页先解释选择，再列参数和命令。还没有统一 HDF5 数据时，先看[数据导入](../data.md)；完整实验见 [SEG C3 随机噪声](../examples/segc3_random_noise.md)和[插值](../examples/segc3_interpolation.md)。
+
+## 先筛选，再划分
+
+`data.selection` 是可选块，在分配集合前筛选已有道集。当前通用注册规则 `min_traces` 按道数保留合格道集，下面以保留至少 16 道的道集为例，数值应按你的实验要求选择：
+
+```yaml
+selection:
+  name: min_traces
+  params:
+    minimum: 16               # 保留道数至少为 16 的道集
+```
+
+这段放在实验的 `data` 内，与 `roles/split` 并列。它不切除道集内的道，也不按波形幅值判断质量。全部通过或部分排除均记录在 `selection.json`；没有合格数据时失败。按炮号组划分时，比例、数量和显式索引都针对筛选后的单位。
+
+类型、默认与约束见[筛选参数](data.md#selectionmin_traces)。API 可用 `select_gathers(sources, config)` 得到 `GatherSelection`，再传给 `split_dataset`；普通训练命令自动编排。更多空间/幅值条件不能靠改规则名自行获得，需新增相应组件。
 
 ## 1. 先看配置放在哪里
 
@@ -135,7 +150,7 @@ members:
   test: [8]
 ```
 
-**本例的选择：固定 9 个炮号组的归属。** 只有已经确认单位索引 0—8 依次对应炮号 1—9，才可将它解释为“1—7 炮训练、8 炮验证、9 炮测试”。这是 [SEG C3 50 轮实验](../examples/segc3_random_noise.md)采用的方式。原始炮号若是 101、205、309，也仍填写相应的单位索引，不能把炮号直接填进 `members`。
+**本例的选择：固定 9 个炮号组的归属。** 只有已经确认单位索引 0—8 依次对应炮号 1—9，才可将它解释为“1—7 炮训练、8 炮验证、9 炮测试”。[SEG C3 50 轮实验](../examples/segc3_random_noise.md)同样采用显式分配，但其实际索引和原始炮号映射须查看该实验配置，不能直接套用本段示例。原始炮号若是 101、205、309，也仍填写相应的单位索引，不能把炮号直接填进 `members`。
 
 确定单位顺序时遵循：
 
@@ -368,3 +383,6 @@ print({name: len(refs) for name, refs in manifest.members.items()})
 | 新数据只想预测或测试 | `seismic-predict` 不划分；`seismic-test --source` 也不划分，直接处理传入的合适完整道集 |
 
 隔离检查能识别已记录的原始位置重叠，不能证明地质独立性。新增划分单位或算法时，参照[划分模块](../../src/seismic/data/split/README.md)：参数定义、单位生成、实际成员记录与验证需一起维护，不应按任务复制训练流程。
+
+
+下一步：[3. 输入与目标构造](../samples.md)。返回[教程目录](../README.md)。

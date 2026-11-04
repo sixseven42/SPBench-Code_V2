@@ -1,8 +1,8 @@
-# 准备自己的数据
+# 1. 数据读取与组织
 
 目标是把已经明确含义的原始数组或SEG-Y导入统一HDF5；这一步不训练、不归一化、不切patch、不划分训练集。[导入完整参数](reference/data.md)解释每个源字段和组织参数。
 
-## 先确定手里有什么
+## 对应配置与材料选择
 
 | 材料 | 保存/映射的内容 | 后续做法 |
 | --- | --- | --- |
@@ -13,6 +13,18 @@
 | 初至数据 | input和明确0→1阶跃target | 标签不幅值归一化；缺失有效性另行声明 |
 
 数组只接受[trace,time]或[gather,trace,time]；不会根据长短自动猜轴。二维是一整个道集，三维第一轴是道集。NPY按需mmap，NPZ选定成员需解压。导入保留数值dtype，训练batch转换float32[B,C,trace,time]。结构/标签有效性为bool；CFunet的observed网络输入虽为float32也只能是0/1。
+
+## 导入配置中的参数分工
+
+| 配置块 | 负责什么 | 完整参数明细 |
+| --- | --- | --- |
+| `sources` | 原文件路径、格式、数组 key、字段含义、已有配对及有效性 | [来源字段](reference/data.md#import) |
+| `primary_source` | 哪个来源决定道头和组织 | [导入公共字段](reference/data.md#import) |
+| `organization` | 数组道集、固定道数、道头分组或接收线段 | [array](reference/data.md#organizationarray)、[fixed_traces](reference/data.md#organizationfixed_traces)、[header_groups](reference/data.md#organizationheader_groups)、[receiver_lines](reference/data.md#organizationreceiver_lines) |
+| `headers`、`trace_order`、`geometry` | 读取并保存道头、集内排序及可选几何信息 | [道头字节、整数类型与几何](reference/data.md#import) |
+| `metadata`、`endian`、`output` | 显式采样信息、SEG-Y 字节序与新 HDF5 路径 | [导入公共字段](reference/data.md#import) |
+
+明细由代码定义生成，逐项列出类型、必填、默认值和约束。`metadata.dt_seconds` 单位为秒，应采用真实采样间隔；它不是归一化参数，也不会执行重采样。导入 YAML 与训练实验 YAML 分开，文件位置和相对路径规则见[配置说明](configuration.md)。
 
 ## 已有NPZ配对的最小例子
 
@@ -38,7 +50,7 @@ seismic-import /path/to/import.yaml
 
 ## SEG-Y与炮集
 
-组织可用fixed_traces（每固定N道一集）、header_groups（按明确道头组合分组）、receiver_lines（初至炮内接收线段）。例如旧SEGC3使用每201道一集，并保留FFID道头；训练1—7炮、验证8炮、测试9炮由后续split规则指定，**不是把前7个201道集当作7炮**。对应真实九组合见[验证配方](../configs/validation/README.md)。
+组织可用fixed_traces（每固定N道一集）、header_groups（按明确道头组合分组）、receiver_lines（初至炮内接收线段）。例如旧SEGC3使用每201道一集，并保留FFID道头；训练1—7炮、验证8炮、测试9炮由后续split规则指定，**不是把前7个201道集当作7炮**。具体成员以所选[SEG C3实验](examples/segc3_random_noise.md)的配置与已核对炮号映射为准。
 
 fixed_traces会丢弃不足N道的尾部并计数，须先确认适用。header_groups可以合并非连续同键道，trace_order决定集内稳定排序。道头byte是240字节道头中的1基位置，dtype需与你的文件一致；不要凭文件名猜格式。
 
@@ -82,3 +94,12 @@ with open_dataset('.local/tutorial/paired_clean.h5') as store:
 已导入数据的采样、道头、几何或标签有效性可通过`api.update_metadata(source, patch, expected_revision=...)`或`seismic-metadata SOURCE PATCH --expected-revision N`更新，不能借此改波形或字段语义。source是现有HDF5，PATCH是恰含非空gathers映射的YAML，键为真实gather_id；N必须等于当前正整数修订号，成功后revision加1。
 
 此操作需要新副本空间，会使旧manifest/缓存引用的修订失效，因此应在建立实验划分前明确完成。具体每类字段、dtype/形状、最小例子和失败原文件不变合同见[存储接口与参数](../src/seismic/data/storage/README.md)；普通读数据不需要执行元信息修改。
+
+
+## 对应函数与本步产物
+
+`seismic.api.import_data(config)` 接受导入 YAML 路径或字典，返回含新数据引用的 `ImportResult`；`open_dataset(sources)` 打开已有数据并按需读取。输出 HDF5 保存波形、字段含义、道集顺序、采样及声明的道头，原文件保持。已有输出路径、错误格式或不相容配对会报错。
+
+API 完整参数、逐类扩展和验证命令见[导入模块](../src/seismic/data/importers/README.md)与[存储模块](../src/seismic/data/storage/README.md)。
+
+下一步：[2. 数据筛选与划分](reference/splitting.md)。返回[教程目录](README.md)。

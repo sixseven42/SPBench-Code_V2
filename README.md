@@ -1,42 +1,52 @@
 # Seismic Benchmark Next
 
-用于地震数据处理的深度学习框架。通过 YAML 配置组合数据处理、网络、损失和评价，完成训练、独立推理及结果可视化；支持随机噪声压制、插值、混叠压制、面波压制、多次波压制和初至拾取。
+用于地震数据处理的深度学习框架。通过 YAML 配置组合数据处理、网络、损失和评价，完成训练、独立推理及结果可视化。支持随机噪声压制、插值、面波压制、多次波压制、混叠压制和初至拾取。
 
-**[安装](docs/installation.md) · [第一个实验](docs/examples/random_noise.md) · [使用教程](docs/README.md) · [实验配置](configs/README.md) · [运行配置模板](configs/runtime/README.md)**
+[安装](docs/installation.md) · [完整教程](docs/README.md)
 
-## 从数据到结果
+## 框架流程
 
-```text
-NPY / NPZ / SEG-Y → HDF5道集 → 数据划分与预处理 → 训练与验证
-                                                     ↓ 权重
-测试集或新的HDF5输入 → 推理 → 逆处理与拼接 → 指标、HDF5、图片
+```mermaid
+flowchart LR
+  A[读取与组织] --> B[筛选与划分]
+  B --> C[输入与目标构造]
+  C --> D[预处理与样本组织]
+  D --> E[模型与训练]
+  E --> F[推理与恢复]
+  F --> G[评价与输出]
 ```
 
-数据支持不同道数的道集；归一化、噪声或缺道构造、patch切分按配置顺序执行。已有权重可以直接预测新数据；有参考标签时可评价，无标签时只输出预测。
+六类任务共用普通训练、测试和预测入口，各步骤由配置明确组合。已有权重可以直接处理新数据；有参考标签时评价，无标签时保存预测。数据、权重和运行结果保存在自己的目录或被 Git 忽略的本机目录中。
 
-## 选择你的入口
+## 以六类任务为例
 
-| 想做什么 | 从这里开始 |
+每篇按完整流程介绍实验选择、配置参数、运行命令和每一步的输入输出。
+
+| 任务 | 实验教程 |
 | --- | --- |
-| 第一次使用，先跑通流程 | [U-Net随机噪声压制](docs/examples/random_noise.md)，含完整命令、配置讲解和实际运行图 |
-| 查看完整规模的实验结果 | [SEG C3 U-Net 50轮实验](docs/examples/segc3_random_noise.md)：训练曲线、完整测试及局限 |
-| 按正式配置学习其他五类任务 | [插值、面波、多次波、混叠、初至的逐步教程](docs/tasks.md#五类任务的完整配置教程) |
-| 用自己的数据做实验 | [数据准备](docs/data.md) → [配置选择](configs/README.md) → [运行命令](docs/running.md) |
-| 对照 YAML 理解各步骤和参数 | [按流程查阅手册](docs/README.md#按流程查阅配置与参数)，先看[数据划分](docs/reference/splitting.md)和[归一化](docs/reference/normalization.md) |
-| 使用已有历史权重 | [按六任务选择历史推理配置](configs/reproduction/README.md) |
-| 添加网络、损失或处理组件 | [扩展教程](docs/development/extending.md)与[模块接口](docs/development/README.md#已实现模块与扩展入口) |
+| 随机噪声压制 | [SEG C3 U-Net](docs/examples/segc3_random_noise.md) |
+| 插值 | [SEG C3 U-Net](docs/examples/segc3_interpolation.md) |
+| 面波压制 | [SEG C3 DnCNN](docs/examples/segc3_ground_roll.md) |
+| 多次波压制 | [total_nodw Attention U-Net](docs/examples/total_nodw_multiples.md) |
+| 混叠压制 | [T02_mod ResUNet](docs/examples/t02_mod_blending.md) |
+| 初至拾取 | [Halfmile ResUNet](docs/examples/halfmile_first_break.md) |
 
-普通网络共享训练入口；Pix2Pix与DDPM使用[特殊方法入口](configs/special/README.md)。批量实验支持顺序执行与[结果汇总](docs/experiments.md)。完整分布式训练尚未提供；各实验的适用条件和历史差异见配置说明（维护资料不随本仓库分发）。
+随机噪声页展示已完成的 50 轮实验；其余五篇讲解选定正式配置的完整操作，尚未展示完整预算训练结果。数据下载入口目前为占位。
 
-## 文件夹怎么用
+## 按步骤说明配置与参数
 
-| 目录 | 内容 |
+| 步骤 | 配置内容 |
 | --- | --- |
-| [configs/](configs/README.md) | 六任务正式实验、导入和机器资源模板 |
-| [examples/tutorial/](examples/tutorial/README.md) | 小数据、注释配置和扩展示例 |
-| [docs/](docs/README.md) | 操作教程与详细参数手册 |
-| [src/seismic/](src/seismic/README.md) | 公共组件、API和模块文档 |
-| [src/seismic_special/](src/seismic_special/README.md) | 特殊方法的训练与采样流程 |
-| [tests/](tests/README.md) | 测试与运行说明 |
+| [1. 数据读取与组织](docs/data.md) | 文件格式、字段含义、道头字节、道集组织、采样信息 |
+| [2. 数据筛选与划分](docs/reference/splitting.md) | 筛选条件、道集／炮号组／patch、比例／数量／指定成员 |
+| [3. 输入与目标构造](docs/samples.md) | 已有配对、随机噪声、缺道方式与比例、监督目标 |
+| [4. 预处理与样本组织](docs/preprocessing.md) | 时间增益、归一化、patch 尺寸与步长、处理顺序 |
+| [5. 模型与训练](docs/training.md) | 网络、损失、优化器、调度器、batch、验证与保存 |
+| [6. 推理与恢复](docs/running.md) | 原测试集、新数据、权重加载、逆处理、拼接与输出解释 |
+| [7. 评价与结果输出](docs/results.md) | 评价参考、指标、结果文件、可视化与汇总 |
 
-数据、权重和运行结果保存在自己的目录或被Git忽略的`.local/`中。组件开发见[扩展指南](docs/development/README.md)。
+各章对照 YAML 解释选项及参数，列出执行命令、输入输出和函数接口。配置文件分工与路径规则见[配置说明](docs/configuration.md)，机器路径与设备填写在[公用 runtime 模板](configs/runtime/README.md)。
+
+## 补充资料
+
+[小型 CPU 示例](docs/examples/random_noise.md) · [配对数据示例](docs/quickstart.md) · [其他实验配置](configs/README.md) · [批量实验](docs/experiments.md) · [历史权重复现](configs/reproduction/README.md) · [特殊流程](configs/special/README.md) · [开发扩展](docs/development/README.md) · [常见问题](docs/troubleshooting.md)

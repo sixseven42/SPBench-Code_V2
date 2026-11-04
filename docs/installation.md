@@ -40,6 +40,6 @@ python -c "import torch; print(torch.__version__); print(torch.cuda.is_available
 
 最后一行应输出 `True`。使用 GPU 时，在运行配置中填写 `device: cuda`；GPU 环境不执行上面的 CPU PyTorch 安装命令。SCRN 的额外依赖见[组件选择](components.md)。
 
-## 开始使用
+## 进入教程
 
-打开[第一个实验：U-Net 随机噪声压制](examples/random_noise.md)，从准备数据开始运行。若出现命令找不到或依赖问题，先确认环境已激活，再查[常见问题](troubleshooting.md)。
+打开[六类任务实例](README.md#以六类任务为例)，查看完整实验；各步骤的详细设置见[配置与参数](README.md#按步骤说明配置与参数)。若出现命令找不到或依赖问题，先确认环境已激活，再查[常见问题](troubleshooting.md)。

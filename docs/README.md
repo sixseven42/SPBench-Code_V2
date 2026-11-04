@@ -1,77 +1,67 @@
 # Seismic Benchmark Next 使用教程
 
-用深度学习处理地震数据：准备道集，选择网络和处理步骤，训练，再对测试集或新数据预测。支持随机噪声压制、插值、混叠压制、面波压制、多次波压制和初至拾取。
+本框架通过 YAML 配置组合地震数据处理、网络、损失和评价，完成训练、独立推理与结果输出。六类任务共享普通流程，任务特有的输入、目标和恢复方式由配置声明。
 
-日常使用以 YAML 和命令行为主，不需要编写训练循环。已有权重可以直接预测；有干净参考时评价，没有标签时保存预测结果。
+阅读顺序：**框架流程 → 六类任务实例 → 各步骤的配置和参数**。运行前完成[安装](installation.md)。
 
-## 从用途到完整流程
+## 框架流程
 
-先看[框架用途与数据流程](overview.md)：导入并组织道集 → 划分训练/验证/测试集合 → 构造观测与目标、归一化和切 patch → 训练 → 推理、逆处理和拼接 → 评价与保存。六类任务共用这些步骤，具体选择在各实验的配置中说明。
+```mermaid
+flowchart LR
+  A[读取与组织] --> B[筛选与划分]
+  B --> C[输入与目标构造]
+  C --> D[预处理与样本组织]
+  D --> E[模型与训练]
+  E --> F[推理与恢复]
+  F --> G[评价与输出]
+```
 
-## 先跑一个小例子
+数据先导入为统一 HDF5 道集；训练命令内部按配置完成划分、样本构造、预处理和训练。已有权重可直接测试或预测新数据，随后逆处理、拼接并保存结果。中间的构造和预处理按需在内存中执行，不要求另存整份处理后数据。道集、patch、checkpoint 等术语见[基本概念](overview.md)。
 
-先[安装](installation.md)，再运行[用 U-Net 压制随机噪声](examples/random_noise.md)。例子自动生成小数据，给出全部命令、实际结果图，以及从数据到评价的逐步解释。只需要 CPU，不需要历史数据或权重。
+<a id="六个任务实验"></a>
 
-已经有含噪/干净配对数据时，可以看[配对数据小例子](quickstart.md)。不熟悉道集、patch 或 checkpoint 时，查[基本概念](overview.md)。
+## 以六类任务为例
 
-## 六个任务实验
+先用一个完整实验理解这些步骤。每篇均说明本实验的选择及理由，再给出配置、命令和每步产物。
 
-| 你要做的事 | 从这里开始 |
-| --- | --- |
-| 压制随机噪声 | [SEG C3 U-Net：50轮实验](examples/segc3_random_noise.md)，下载入口暂留占位 |
-| 重建缺失道 | [SEG C3 U-Net 插值](examples/segc3_interpolation.md) |
-| 压制面波 | [SEG C3 DnCNN 面波](examples/segc3_ground_roll.md) |
-| 压制多次波 | [total_nodw Attention U-Net](examples/total_nodw_multiples.md) |
-| 压制混叠 | [T02_mod ResUNet](examples/t02_mod_blending.md) |
-| 拾取初至 | [Halfmile ResUNet](examples/halfmile_first_break.md) |
-
-五篇任务教程按指定正式配置讲解完整操作；目前未展示其完整预算训练的结果。小数据流程与任务选择见[六任务指南](tasks.md)，其他网络见[正式实验配置](../configs/README.md)。
-
-已有历史权重可看[六任务复现配置](../configs/reproduction/README.md)；独立训练或采样方法见[特殊方法](../configs/special/README.md)。
-
-## 按流程查阅配置与参数
-
-详细手册以 YAML 为主线：先解释有哪些选择及适用情况，再对照配置讲参数、执行命令、函数和输入输出。当前[数据划分](reference/splitting.md)与[归一化](reference/normalization.md)已有这种逐项讲解；其他步骤可结合现有指南和参数表阅读。
-
-| 步骤 | 操作与选择 | 参数对照 |
+| 任务 | 实验教程 | 对应配置 |
 | --- | --- | --- |
-| 读取、组织数据 | [准备自己的数据](data.md) | [来源、道头、组织与筛选](reference/data.md) |
-| 划分集合 | [单位、道头、比例与指定成员](reference/splitting.md) | [data.split 逐项参数](reference/splitting.md#6-逐项参数) |
-| 构造输入与目标、预处理 | [归一化的选择与逆处理](reference/normalization.md)及六任务实例 | [噪声、缺道、增益、目标、patch](reference/processing.md) |
-| 选择网络并训练 | [组件组合](components.md)、[运行训练](running.md) | [模型](reference/models.md)、[损失与训练控制](reference/training.md) |
-| 推理、恢复与评价 | [测试和新数据预测](running.md)、[读取结果](results.md) | [推理解释、指标与输出](reference/results.md) |
+| 随机噪声压制 | [SEG C3 U-Net](examples/segc3_random_noise.md) | [50 轮配置](../configs/random_noise/segc3_unet_clean_gather.yaml) |
+| 插值 | [SEG C3 U-Net](examples/segc3_interpolation.md) | [segc3_unet.yaml](../configs/interpolation/segc3_unet.yaml) |
+| 面波压制 | [SEG C3 DnCNN](examples/segc3_ground_roll.md) | [segc3_dncnn_level1.yaml](../configs/ground_roll/segc3_dncnn_level1.yaml) |
+| 多次波压制 | [total_nodw Attention U-Net](examples/total_nodw_multiples.md) | [total_nodw_atten_unet.yaml](../configs/multiples/total_nodw_atten_unet.yaml) |
+| 混叠压制 | [T02_mod ResUNet](examples/t02_mod_blending.md) | [t02_mod_res_unet.yaml](../configs/blending/t02_mod_res_unet.yaml) |
+| 初至拾取 | [Halfmile ResUNet](examples/halfmile_first_break.md) | [halfmile_res_unet.yaml](../configs/first_break/halfmile_res_unet.yaml) |
 
-## 通用使用指南
+随机噪声页展示已完成的 50 轮实验；其余五篇讲解选定正式配置的完整操作，尚未展示完整预算训练结果。数据下载入口目前为占位。
 
-完成第一个例子后，按需要阅读：
+<a id="参数与组件手册"></a>
 
-- [准备自己的数据](data.md)：导入 NPY、NPZ 或 SEG-Y，声明字段与采样信息。
-- [理解实验配置](configuration.md)：把数据路径、机器资源与科学参数分开。
-- [填写运行配置（--runtime）](../configs/runtime/README.md)：下载训练、测试、预测模板，填写数据、结果路径及设备。
-- [选择组件](components.md)：更换网络、损失或处理方法。
-- [训练、测试与预测](running.md)：原测试集、新外部数据及续训。
-- [读取结果](results.md)：预测数组、评价指标和图像。
-- [批量运行与汇总](experiments.md)：执行多份配置，整理结果。
+<a id="按流程查阅配置与参数"></a>
 
-## 参数与组件手册
+## 按步骤说明配置与参数
 
-需要查询某个字段时使用以下索引；完整注释配置见 [experiment.yaml](../examples/tutorial/experiment.yaml)。类型、默认值和约束与代码定义同步。
+每章按“这一步做什么 → 对应配置 → 选项与参数 → 命令及输入输出 → 函数接口”展开。参数类型、默认值和约束链接到代码 schema 生成的明细；示例取值不代表默认值或最优选择。
 
-| 手册 | 内容 |
-| --- | --- |
-| [数据](reference/data.md) | 导入、字段、道头、筛选与划分 |
-| [配置与资源](reference/configuration.md) | 实验结构、路径、设备与进程 |
-| [数据处理](reference/processing.md) | 归一化、增益、噪声、缺道、目标与 patch |
-| [模型](reference/models.md) | 网络及结构参数 |
-| [训练](reference/training.md) | 输入输出适配、损失、优化器、调度器与训练控制 |
-| [推理与评价](reference/results.md) | 逆处理、参考数据、指标与输出 |
-| [批量运行](reference/batch.md) | 编排与结果收集 |
-| [教学扩展](reference/extensions.md) | 示例组件的参数 |
-| [历史协议](reference/history.md) | 已选历史权重的复现设置 |
+| 步骤 | 对应配置 | 本章内容 |
+| --- | --- | --- |
+| [1. 数据读取与组织](data.md) | 导入 YAML 的 `sources`、`organization`、`headers`、`metadata` | 文件格式、字段配对、道头读取、道集组织、采样信息 |
+| [2. 数据筛选与划分](reference/splitting.md) | `data.selection`、`data.split` | 按道集、炮号组或 patch 分配；按比例、数量或指定成员划分 |
+| [3. 输入与目标构造](samples.md) | `data.roles`、`task`、`data_pipeline` 的构造步骤 | 已有配对、合成噪声、三种缺道方式、信号或噪声监督 |
+| [4. 预处理与样本组织](preprocessing.md) | `data_pipeline` 的幅值处理与 `patchify` | 时间增益、归一化范围、裁幅、窗口尺寸、重叠与有效性 |
+| [5. 模型与训练](training.md) | `model`、适配器、`loss`、`optimizer`、`scheduler`、`trainer` | 网络超参数、更新规则、验证频率、保存与续训 |
+| [6. 推理与恢复](running.md) | `inference` 与 test/predict runtime | 原测试集或新来源、预测含义、逆处理、拼接及初至提取 |
+| [7. 评价与结果输出](results.md) | `evaluation`、`outputs` | 原幅值指标、初至指标、分带评价、图像、数值读取与汇总 |
 
-## 开发与帮助
+实验配置、导入配置与 runtime 的分工见[配置说明](configuration.md)；公用路径及设备模板在 [configs/runtime](../configs/runtime/README.md)，完整公共字段见[配置与资源明细](reference/configuration.md)。各步骤直接链接自己的参数明细，无需另选一套组件目录。
 
-添加网络或组件，阅读[扩展示例](development/extending.md)和[模块接口](development/README.md)。运行中遇到问题，查[常见问题](troubleshooting.md)。
+## 补充资料
+
+- 小型示例：[CPU U-Net 随机噪声](examples/random_noise.md)、[配对数据](quickstart.md)、[六任务小型示例与含义对照](tasks.md)。
+- 更多实验：[六任务配置](../configs/README.md)、[组件替换](components.md)、[批量运行与汇总](experiments.md)。
+- 历史与特殊方法：[旧权重推理](../configs/reproduction/README.md)、[历史参数](reference/history.md)、[特殊流程](../configs/special/README.md)。
+- 开发与帮助：[扩展示例](development/extending.md)、[模块接口](development/README.md)、[教学组件参数](reference/extensions.md)、[常见问题](troubleshooting.md)。
 
 <a id="维护和覆盖检查"></a>
-参数手册的生成和校验方法移至[开发说明](development/README.md#维护参数手册)。
+
+文档维护与参数覆盖检查见[开发说明](development/README.md#维护参数手册)。

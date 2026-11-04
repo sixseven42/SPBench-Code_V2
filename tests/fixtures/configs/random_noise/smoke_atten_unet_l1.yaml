@@ -1,0 +1,82 @@
+format: seismic-next-experiment
+schema_version: 1
+experiment:
+  name: bounded_atten_unet_l1
+  seed: 42
+task:
+  name: random_noise
+  target_meaning: clean
+  output_meaning: clean
+data:
+  source_alias: prepared
+  roles:
+    input: input
+    target: target
+  split:
+    assignment: sequential
+    counts:
+    - 2
+    - 1
+    - 1
+data_pipeline:
+- id: scale
+  name: normalize
+  params:
+    method: max_abs
+    scope: gather
+    state_source: input
+    apply_to:
+    - input
+    - target
+- id: windows
+  name: patchify
+  params:
+    size:
+    - 16
+    - 16
+    stride:
+    - 8
+    - 8
+model:
+  name: atten_unet
+  params:
+    base_channels: 2
+    depth: 2
+model_input:
+  name: field_mapping
+  params:
+    fields:
+      x: input
+model_output:
+  name: tensor
+  params: {}
+loss:
+  name: l1
+  params:
+    reduction: mean
+optimizer:
+  name: adamw
+  params:
+    lr: 0.001
+scheduler:
+  name: none
+  params: {}
+trainer:
+  name: supervised
+  params:
+    epochs: 1
+    batch_size: 2
+    max_train_batches: 2
+    max_validation_batches: 1
+inference:
+  batch_size: 2
+  restore_field: target
+  kind: signal
+evaluation:
+  metrics:
+  - mse
+  - mae
+  - snr
+outputs:
+  name: hdf5
+  params: {}

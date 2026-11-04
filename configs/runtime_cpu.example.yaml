@@ -1,0 +1,7 @@
+sources:
+  prepared: /path/to/paired.h5
+output_dir: /path/to/new-run
+device: cpu
+num_workers: 0
+cache_bytes: 67108864
+num_threads: 1

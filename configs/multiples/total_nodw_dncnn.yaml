@@ -1,0 +1,135 @@
+# Full-budget total_nodw experiment; historical model and training parameters.
+# Paths belong in runtime; see CONFIG_DIFFERENCES.md.
+format: seismic-next-experiment
+schema_version: 1
+experiment:
+  name: total_nodw_dncnn_seed42_v3
+  seed: 42
+task:
+  name: multiples
+  target_meaning: noise
+  output_meaning: clean
+data:
+  source_alias: prepared
+  roles:
+    input: input
+    target: target
+    clean: clean
+  split:
+    unit: field_group
+    group_fields:
+    - ffid
+    assignment: sequential
+    counts:
+    - 510
+    - 64
+    - 64
+data_pipeline:
+- id: scale
+  name: normalize
+  params:
+    method: max_abs
+    scope: global
+    state_source: input
+    apply_to:
+    - input
+    - target
+    epsilon: 1.0e-06
+- id: windows
+  name: patchify
+  params:
+    size:
+    - 256
+    - 512
+    stride:
+    - 128
+    - 256
+model:
+  name: dncnn
+  params:
+    in_channels: 1
+    out_channels: 1
+    depth: 17
+    base_channels: 64
+    kernel_size: 3
+model_input:
+  name: field_mapping
+  params:
+    fields:
+      x: input
+model_output:
+  name: tensor
+  params: {}
+loss:
+  name: mse
+  params: {}
+optimizer:
+  name: adamw
+  params:
+    lr: 0.0001
+    weight_decay: 1.0e-06
+scheduler:
+  name: cosine
+  params:
+    min_lr: 1.0e-06
+    t_max: 200
+trainer:
+  name: supervised
+  params:
+    validation_interval: 10
+    epochs: 200
+    batch_size: 20
+    shuffle: true
+    grad_clip: 1.0
+    max_train_batches: null
+    max_validation_batches: null
+    checkpoint_interval: 20
+inference:
+  batch_size: 32
+  restore_field: target
+  kind: direct_noise
+  subtract_from_input: true
+evaluation:
+  name: waveform_full
+  params:
+    reference_field: clean
+    input_field: input
+    metrics:
+    - mse
+    - mae
+    - snr
+    - psnr
+    energy_bins:
+    - - 5
+      - 20
+    - - 20
+      - 40
+    - - 40
+      - 70
+    - - 70
+      - 100
+    energy_smooth_sigma: 1.0
+    frequency_bands: true
+    frequency_threshold: 0.001
+    frequency_ratios:
+    - 0.2
+    - 0.3
+    - 0.3
+    - 0.2
+    frequency_names:
+    - low
+    - mid
+    - high
+    - very_high
+    epsilon: 1.0e-08
+outputs:
+  name: hdf5
+  params:
+    max_figures: 5
+    comparison_layout: residual
+    training_monitor:
+      sample_interval: 5
+      curve_interval: 5
+      metric_interval: 10
+      seed: 42
+      max_gathers: null

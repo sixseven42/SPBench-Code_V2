@@ -1,0 +1,162 @@
+# Full-budget functional recipe. Review CONFIG_DIFFERENCES.md before training.
+# Paths and resources belong in runtime; old checkpoints use the replay entry.
+format: seismic-special-experiment
+schema_version: 1
+experiment:
+  name: segc3_pix2pix_level1_seed42_v3
+  seed: 42
+task:
+  name: ground_roll
+  target_meaning: noise
+  output_meaning: clean
+# Prepared HDF5 binding and complete-gather split; see task differences.
+data:
+  source_alias: prepared
+  roles:
+    input: input
+    target: target
+    clean: clean
+  split:
+    unit: field_group
+    group_fields:
+    - ffid
+    assignment: explicit
+    members:
+      train:
+      - 0
+      - 1
+      - 2
+      - 3
+      - 4
+      - 5
+      - 6
+      validation:
+      - 7
+      test:
+      - 8
+# Ordered processing; target/reference meanings must match the source.
+data_pipeline:
+- id: scale
+  name: normalize
+  params:
+    method: max_abs
+    scope: global
+    state_source: input
+    apply_to:
+    - input
+    - target
+    epsilon: 1.0e-08
+- id: windows
+  name: patchify
+  params:
+    size:
+    - 128
+    - 256
+    overlap: 0.5
+# Historical full network dimensions, strictly loadable without relaxed keys.
+model:
+  name: pix2pix_generator
+  params:
+    in_channels: 1
+    out_channels: 1
+model_input:
+  name: field_mapping
+  params:
+    fields:
+      x: input
+model_output:
+  name: tensor
+  params: {}
+# Historical formula; complete-label constraints are enforced by the component.
+loss:
+  name: pix2pix_adversarial
+  params:
+    lambda_l1: 100.0
+# Historical optimizer parameters; omitted defaults come from the shared schema.
+optimizer:
+  name: adam
+  params:
+    lr: 0.0002
+    betas:
+    - 0.5
+    - 0.999
+# Epoch scheduler over the full training budget.
+scheduler:
+  name: cosine
+  params:
+    min_lr: 1.0e-06
+    t_max: 100
+# Full budget, no batch limits; best is saved whenever validation improves.
+trainer:
+  name: pix2pix_alternating
+  params:
+    # Validate every 10 completed epochs and at completion.
+    validation_interval: 10
+    epochs: 100
+    batch_size: 256
+    shuffle: true
+    grad_clip: null
+    max_train_batches: null
+    max_validation_batches: null
+# New-checkpoint prediction; historical replay has its own frozen protocol.
+inference:
+  batch_size: 32
+  restore_field: target
+  kind: direct_noise
+  subtract_from_input: true
+# Original-amplitude waveform metrics, or explicit first-arrival rules.
+evaluation:
+  name: waveform_full
+  params:
+    reference_field: clean
+    input_field: input
+    metrics:
+    - mse
+    - mae
+    - snr
+    - psnr
+    energy_bins:
+    - - 5
+      - 20
+    - - 20
+      - 40
+    - - 40
+      - 70
+    - - 70
+      - 100
+    energy_smooth_sigma: 1.0
+    frequency_bands: true
+    frequency_threshold: 0.001
+    frequency_ratios:
+    - 0.2
+    - 0.3
+    - 0.3
+    - 0.2
+    frequency_names:
+    - low
+    - mid
+    - high
+    - very_high
+    epsilon: 1.0e-08
+# Output controls supported by this lifecycle; see documented omissions.
+outputs:
+  name: hdf5
+  params:
+    max_figures: 5
+    comparison_layout: residual
+discriminator:
+  name: pix2pix_discriminator
+  params:
+    in_channels: 1
+d_optimizer:
+  name: adam
+  params:
+    lr: 0.0002
+    betas:
+    - 0.5
+    - 0.999
+d_scheduler:
+  name: cosine
+  params:
+    t_max: 100
+    min_lr: 1.0e-06

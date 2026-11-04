@@ -1,0 +1,26 @@
+format: seismic-next-batch
+schema_version: 1
+on_failure: continue
+jobs:
+- id: train_seed42
+  name: train
+  params:
+    config: ../../examples/tutorial/blending.yaml
+    seed: 42
+- id: test_seed42
+  name: test
+  params:
+    checkpoint: {job: train_seed42, artifact: checkpoint}
+    manifest: {job: train_seed42, artifact: split_manifest}
+    preparation: existing
+- id: train_seed43
+  name: train
+  params:
+    config: ../../examples/tutorial/blending.yaml
+    seed: 43
+- id: test_seed43
+  name: test
+  params:
+    checkpoint: {job: train_seed43, artifact: checkpoint}
+    manifest: {job: train_seed43, artifact: split_manifest}
+    preparation: existing

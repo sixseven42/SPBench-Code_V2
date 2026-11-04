@@ -1,0 +1,103 @@
+format: seismic-next-experiment
+schema_version: 1
+experiment:
+  name: bounded_synthetic_gather
+  seed: 42
+task:
+  name: random_noise
+  target_meaning: clean
+  output_meaning: clean
+data:
+  source_alias: prepared
+  roles:
+    clean: clean
+  split:
+    assignment: sequential
+    counts:
+    - 2
+    - 1
+    - 1
+data_pipeline:
+- id: noise
+  name: add_noise
+  stages:
+  - train
+  - validation
+  - test
+  params:
+    source: clean
+    output: input
+    kind: gaussian
+    snr_db: 5
+    seed: 42
+    refresh: fixed
+- id: target
+  name: target
+  stages:
+  - train
+  - validation
+  - test
+  params:
+    source: clean
+    output: target
+    kind: copy
+- id: scale
+  name: normalize
+  params:
+    method: max_abs
+    scope: gather
+    state_source: input
+    apply_to:
+    - input
+    - target
+- id: windows
+  name: patchify
+  params:
+    size:
+    - 16
+    - 16
+    stride:
+    - 8
+    - 8
+model:
+  name: unet
+  params:
+    base_channels: 2
+    depth: 2
+model_input:
+  name: field_mapping
+  params:
+    fields:
+      x: input
+model_output:
+  name: tensor
+  params: {}
+loss:
+  name: mse
+  params: {}
+optimizer:
+  name: adamw
+  params:
+    lr: 0.001
+scheduler:
+  name: none
+  params: {}
+trainer:
+  name: supervised
+  params:
+    epochs: 2
+    batch_size: 2
+    max_train_batches: 2
+    max_validation_batches: 1
+inference:
+  batch_size: 2
+  restore_field: target
+  kind: signal
+evaluation:
+  metrics:
+  - mse
+  - mae
+  - snr
+outputs:
+  name: hdf5
+  params: {}

@@ -1,0 +1,106 @@
+format: seismic-next-experiment
+schema_version: 1
+experiment:
+  name: c4a_halfmile_unet
+  seed: 42
+task:
+  name: first_break_picking
+  target_meaning: first_break_step_mask
+  output_meaning: first_break_probability
+data:
+  source_alias: prepared
+  roles:
+    input: input
+    target: target
+  split:
+    unit: field_group
+    group_fields:
+    - ffid
+    assignment: random
+    seed: 42
+    counts:
+    - 552
+    - 69
+    - 69
+data_pipeline:
+- id: clip
+  name: clip_symmetric
+  params:
+    state_source: input
+    apply_to:
+    - input
+    percentile: 99.5
+- id: scale
+  name: normalize
+  params:
+    method: max_abs
+    scope: gather
+    state_source: input
+    apply_to:
+    - input
+    epsilon: 1.0e-06
+- id: windows
+  name: patchify
+  params:
+    size:
+    - 128
+    - 512
+    stride:
+    - 64
+    - 256
+model:
+  name: first_break_unet
+  params:
+    base_channels: 2
+    depth: 2
+model_input:
+  name: field_mapping
+  params:
+    fields:
+      x: input
+model_output:
+  name: tensor
+  params: {}
+loss:
+  name: bce_dice
+  params: {}
+optimizer:
+  name: adamw
+  params:
+    lr: 0.001
+scheduler:
+  name: none
+  params: {}
+trainer:
+  name: supervised
+  params:
+    epochs: 1
+    batch_size: 4
+    max_train_batches: 2
+    max_validation_batches: 1
+inference:
+  batch_size: 16
+  interpretation:
+    name: first_break
+    params:
+      input_domain: logits
+      threshold: 0.5
+evaluation:
+  name: first_break_picks
+  params:
+    metrics:
+    - coverage
+    - hit_rate
+    - mae_conditional
+    - rmse_conditional
+    - mbe_conditional
+    tolerances:
+    - 1
+    - 3
+    - 5
+    - 7
+    - 9
+outputs:
+  name: hdf5
+  params:
+    max_figures: 1

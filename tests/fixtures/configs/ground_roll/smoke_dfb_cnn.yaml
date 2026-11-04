@@ -1,0 +1,88 @@
+format: seismic-next-experiment
+schema_version: 1
+experiment:
+  name: bounded_ground_roll_dfb_cnn
+  seed: 42
+task:
+  name: ground_roll
+  target_meaning: noise
+  output_meaning: clean
+data:
+  source_alias: prepared
+  roles:
+    input: input
+    target: target
+    clean: clean
+  split:
+    assignment: sequential
+    counts:
+    - 2
+    - 1
+    - 1
+data_pipeline:
+- id: scale
+  name: normalize
+  params:
+    method: max_abs
+    scope: gather
+    state_source: input
+    apply_to:
+    - input
+    - target
+- id: windows
+  name: patchify
+  params:
+    size:
+    - 8
+    - 8
+    stride:
+    - 4
+    - 4
+model:
+  name: dfb_cnn
+  params:
+    cnn1_depth: 3
+    cnn2_depth: 3
+    cnn1_base_channels: 4
+    cnn2_base_channels: 4
+model_input:
+  name: field_mapping
+  params:
+    fields:
+      x: input
+model_output:
+  name: tensor
+  params: {}
+loss:
+  name: mse
+  params: {}
+optimizer:
+  name: adamw
+  params:
+    lr: 0.001
+scheduler:
+  name: none
+  params: {}
+trainer:
+  name: supervised
+  params:
+    epochs: 1
+    batch_size: 2
+    max_train_batches: 2
+    max_validation_batches: 1
+inference:
+  batch_size: 2
+  restore_field: target
+  kind: direct_noise
+  subtract_from_input: true
+evaluation:
+  name: waveform
+  params:
+    reference_field: clean
+    metrics:
+    - mse
+    - mae
+    - snr
+outputs:
+  name: hdf5
+  params: {}

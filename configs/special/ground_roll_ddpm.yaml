@@ -1,0 +1,123 @@
+# Bounded connection check for the existing two-variable experiment.
+format: seismic-special-ground-roll-ddpm-experiment
+schema_version: 1
+experiment:
+  name: bounded_ground_roll_dual_ddpm
+  seed: 42
+task:
+  name: ground_roll
+  target_meaning: noise
+  output_meaning: clean
+data:
+  source_alias: prepared
+  roles:
+    input: input
+    target: target
+    clean: clean
+  split:
+    unit: field_group
+    group_fields:
+    - ffid
+    assignment: explicit
+    members:
+      train:
+      - 0
+      - 1
+      - 2
+      - 3
+      - 4
+      - 5
+      - 6
+      validation:
+      - 7
+      test:
+      - 8
+data_pipeline:
+- id: scale
+  name: normalize
+  params:
+    method: max_abs
+    scope: gather
+    state_source: input
+    apply_to:
+    - input
+    - target
+    epsilon: 1.0e-08
+- id: windows
+  name: patchify
+  params:
+    size:
+    - 128
+    - 256
+    overlap: 0.5
+model:
+  name: ground_roll_ddpm
+  params:
+    base_channels: 64
+    channel_mults:
+    - 1
+    - 2
+    - 4
+    - 8
+    - 8
+    time_emb_dim: 256
+    num_res_blocks: 1
+model_input:
+  name: field_mapping
+  params:
+    fields:
+      x: input
+model_output:
+  name: tensor
+  params: {}
+loss:
+  name: l1
+  params:
+    reduction: mean
+optimizer:
+  name: adam
+  params:
+    lr: 0.0001
+scheduler:
+  name: cosine
+  params:
+    t_max: 100
+    min_lr: 1.0e-06
+trainer:
+  name: ground_roll_ddpm
+  params:
+    epochs: 1
+    batch_size: 2
+    max_train_batches: 2
+    max_validation_batches: 1
+    grad_clip: 1.0
+inference:
+  batch_size: 12
+  restore_field: input
+  kind: residual
+  subtract_from_input: false
+evaluation:
+  name: waveform
+  params:
+    reference_field: clean
+    metrics:
+    - mse
+    - mae
+    - snr
+outputs:
+  name: hdf5
+  params: {}
+reconstruction_loss:
+  name: mse
+  params: {}
+diffusion:
+  name: ground_roll_ddpm_linear
+  params:
+    num_timesteps: 1000
+    beta_start: 0.0001
+    beta_end: 0.02
+    eval_sample_steps: 20
+    inference_steps: 10
+    use_ddim: true
+    ddim_eta: 0.0
+    seed: 42

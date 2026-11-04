@@ -1,0 +1,171 @@
+# Full-budget functional recipe; see CONFIG_DIFFERENCES.md before running.
+# Machine paths belong in runtime; this file does not load an old checkpoint.
+# Experiment schema; DDPM uses its independent lifecycle.
+format: seismic-next-experiment
+schema_version: 1
+# Readable experiment name and initialization/shuffle seed.
+experiment:
+  name: segc3_scrn_gaussian5_seed42_v3
+  seed: 42
+task:
+  name: random_noise
+  target_meaning: clean
+  output_meaning: clean
+# Bind prepared to the original clean SEG45 HDF5 in runtime.
+data:
+  source_alias: prepared
+  roles:
+    clean: clean
+  # Group indices follow first appearance in the original file.
+  # FFID: train=1,2,3,10,13,34,35; validation=36; test=37.
+  split:
+    unit: field_group
+    group_fields:
+    - ffid
+    assignment: explicit
+    members:
+      train:
+      - 0
+      - 4
+      - 8
+      - 2
+      - 6
+      - 1
+      - 3
+      validation:
+      - 5
+      test:
+      - 7
+# Ordered operations: fixed noise, clean target, input scaling, patches.
+data_pipeline:
+- id: noise
+  name: add_noise
+  stages:
+  - train
+  - validation
+  - test
+  params:
+    source: clean
+    output: input
+    kind: gaussian
+    snr_db: 5
+    seed: 42
+    refresh: fixed
+- id: target
+  name: target
+  stages:
+  - train
+  - validation
+  - test
+  params:
+    source: clean
+    output: target
+    kind: copy
+- id: scale
+  name: normalize
+  params:
+    method: max_abs
+    scope: gather
+    state_source: input
+    apply_to:
+    - input
+    - target
+- id: windows
+  name: patchify
+  params:
+    size:
+    - 128
+    - 256
+    stride:
+    - 64
+    - 128
+# Full historical network dimensions; not a reduced smoke model.
+model:
+  name: SCRN
+  params:
+    in_nc: 1
+    config:
+    - 1
+    - 1
+    - 1
+    - 1
+    - 1
+    dim: 64
+    drop_path_rate: 0.0
+    input_resolution: 128
+# Map the network forward argument to the observed input field.
+model_input:
+  name: field_mapping
+  params:
+    fields:
+      x0: input
+model_output:
+  name: tensor
+  params: {}
+# Mean squared error; DDPM applies it to diffusion epsilon.
+loss:
+  name: mse
+  params: {}
+# Historical AdamW settings, with explicit decoupled weight decay.
+optimizer:
+  name: adamw
+  params:
+    lr: 0.0001
+    weight_decay: 1.0e-05
+# One cosine step per epoch over the full 200-epoch budget.
+scheduler:
+  name: cosine
+  params:
+    t_max: 200
+    min_lr: 1.0e-06
+# No batch limits: each epoch covers every training/validation patch.
+trainer:
+  name: supervised
+  params:
+    # Validate every 10 completed epochs and at completion.
+    validation_interval: 10
+    epochs: 200
+    # Save completed epochs 20, 40, ..., 200; best updates immediately.
+    checkpoint_interval: 20
+    batch_size: 38
+    shuffle: true
+    grad_clip: 1.0
+    max_train_batches: null
+    max_validation_batches: null
+# New-checkpoint prediction; inverse scaling restores original amplitudes.
+inference:
+  batch_size: 38
+  restore_field: target
+  kind: signal
+# Independent original clean reference; equal-gather aggregation.
+evaluation:
+  name: waveform_full
+  params:
+    reference_field: clean
+    input_field: input
+    metrics:
+    - mse
+    - mae
+    - snr
+    - psnr
+    # Clean defines bins and peak; frequency Hz uses source dt_seconds.
+    energy_bins: [[5, 20], [20, 40], [40, 70], [70, 100]]
+    energy_smooth_sigma: 1.0
+    frequency_bands: true
+    frequency_threshold: 0.001
+    frequency_ratios: [0.2, 0.3, 0.3, 0.2]
+    frequency_names: [low, mid, high, very_high]
+    epsilon: 1.0e-8
+# HDF5 results, original-amplitude diagnostics and four-panel comparisons.
+outputs:
+  name: hdf5
+  params:
+    max_figures: 5
+    comparison_layout: residual
+    training_monitor:
+      sample_interval: 5
+      curve_interval: 5
+      metric_interval: 10
+      seed: 42
+      # null reconstructs every train/validation gather; adds evaluation cost.
+      max_gathers: null

@@ -1,0 +1,119 @@
+# Bounded connection check: two updates, not historical retraining.
+format: seismic-special-experiment
+schema_version: 1
+experiment:
+  name: bounded_ground_roll_pix2pix
+  seed: 42
+task:
+  name: ground_roll
+  target_meaning: noise
+  output_meaning: clean
+data:
+  source_alias: prepared
+  roles:
+    input: input
+    target: target
+    clean: clean
+  split:
+    unit: field_group
+    group_fields:
+    - ffid
+    assignment: explicit
+    members:
+      train:
+      - 0
+      - 1
+      - 2
+      - 3
+      - 4
+      - 5
+      - 6
+      validation:
+      - 7
+      test:
+      - 8
+data_pipeline:
+- id: scale
+  name: normalize
+  params:
+    method: max_abs
+    scope: global
+    state_source: input
+    apply_to:
+    - input
+    - target
+    epsilon: 1.0e-08
+- id: windows
+  name: patchify
+  params:
+    size:
+    - 128
+    - 256
+    overlap: 0.5
+model:
+  name: pix2pix_generator
+  params:
+    in_channels: 1
+    out_channels: 1
+model_input:
+  name: field_mapping
+  params:
+    fields:
+      x: input
+model_output:
+  name: tensor
+  params: {}
+loss:
+  name: pix2pix_adversarial
+  params:
+    lambda_l1: 100.0
+optimizer:
+  name: adam
+  params:
+    lr: 0.0002
+    betas:
+    - 0.5
+    - 0.999
+scheduler:
+  name: cosine
+  params:
+    t_max: 100
+    min_lr: 1.0e-06
+trainer:
+  name: pix2pix_alternating
+  params:
+    epochs: 1
+    batch_size: 2
+    max_train_batches: 2
+    max_validation_batches: 1
+inference:
+  batch_size: 32
+  restore_field: target
+  kind: direct_noise
+  subtract_from_input: true
+evaluation:
+  name: waveform
+  params:
+    reference_field: clean
+    metrics:
+    - mse
+    - mae
+    - snr
+outputs:
+  name: hdf5
+  params: {}
+discriminator:
+  name: pix2pix_discriminator
+  params: {}
+d_optimizer:
+  name: adam
+  params:
+    lr: 0.0002
+    betas:
+    - 0.5
+    - 0.999
+d_scheduler:
+  name: cosine
+  params:
+    t_max: 100
+    min_lr: 1.0e-06

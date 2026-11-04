@@ -1,0 +1,26 @@
+# 开发扩展
+
+添加网络、损失、处理或评价组件，先看[可运行的扩展示例](extending.md)。下表提供各模块接口与注册规则；配置项查[参数手册](../README.md#参数与组件手册)。
+
+## 已实现模块与扩展入口
+
+| 模块 | 文档 |
+| --- | --- |
+| 公共调用 | [API](../../src/seismic/README.md)、[CLI](../../scripts/README.md) |
+| 数据 | [导入](../../src/seismic/data/importers/README.md)、[存储](../../src/seismic/data/storage/README.md)、[筛选](../../src/seismic/data/selection/README.md)、[划分](../../src/seismic/data/split/README.md)、[批次](../../src/seismic/data/loading/README.md) |
+| 实验组件 | [处理](../../src/seismic/processing/README.md)、[网络](../../src/seismic/models/README.md)、[训练](../../src/seismic/training/README.md) |
+| 结果 | [推理](../../src/seismic/inference/README.md)、[评价](../../src/seismic/evaluation/README.md)、[输出](../../src/seismic/outputs/README.md) |
+| 配置与编排 | [配置](../../src/seismic/config/README.md)、[底座](../../src/seismic/core/README.md)、[历史兼容](../../src/seismic/compat/README.md)、[批量与汇总](../../src/seismic/experiments/README.md) |
+| 扩展与验证 | [特殊方法](../../src/seismic_special/README.md)、[测试](../../tests/README.md) |
+
+## 维护参数手册
+
+组件的类型、默认值和约束由代码 schema 定义；中文解释由 `docs/parameter_notes.yaml` 和 `docs/component_notes.yaml` 维护。更新组件时同步解释，然后生成并检查：
+
+```bash
+python scripts/generate_guide_reference.py
+python scripts/generate_guide_reference.py --check
+python -m pytest -q tests/test_guides.py tests/test_docs.py
+```
+
+`--missing` 列出缺少的中文解释，[coverage.json](../reference/coverage.json)记录参数覆盖。归一化参考页的例子和公式是手写正文，两个 `GENERATED NORMALIZATION PARAMETERS` 标记间的逐项参数由同一生成器维护；新增约束若尚无可读的呈现方式会报错，需补充生成逻辑。

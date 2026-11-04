@@ -1,0 +1,27 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+build/
+dist/
+results/
+.local/
+*.h5
+*.hdf5
+*.pt
+
+*.h5.lock
+*.hdf5.lock
+
+.ruff_cache/
+
+.mypy_cache/
+
+# Local maintenance materials are never part of the public repository.
+/internal/
+/memory/
+/AGENTS.md
+/requirements*.lock
+/configs/YAML_CLEANUP.md
+/configs/EXPERIMENT_AUDIT.md

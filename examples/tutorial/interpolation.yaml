@@ -1,0 +1,115 @@
+# 复用已有合成处理配方；显式指定原幅值评价参考，不把运行时构造的target当已保存字段。
+# 其余参数的完整中文说明见docs/reference及experiment.yaml。
+format: seismic-next-experiment
+schema_version: 1
+experiment:
+  name: tutorial_interpolation
+  seed: 42
+task:
+  name: interpolation
+  target_meaning: complete
+  output_meaning: complete
+data:
+  source_alias: prepared
+  roles:
+    reference: reference
+  split:
+    assignment: sequential
+    counts:
+    - 2
+    - 1
+    - 1
+  selection:
+    name: min_traces
+    params:
+      minimum: 2
+data_pipeline:
+- id: mask
+  name: trace_mask
+  stages:
+  - train
+  - validation
+  - test
+  params:
+    source: reference
+    output: input
+    observed_mask: observed
+    mode: random
+    missing_ratio: 0.5
+    seed: 42
+    refresh: fixed
+- id: target
+  name: target
+  stages:
+  - train
+  - validation
+  - test
+  params:
+    source: reference
+    output: target
+    kind: copy
+- id: scale
+  name: normalize
+  params:
+    method: max_abs
+    scope: gather
+    state_source: input
+    apply_to:
+    - input
+    - target
+    observed_mask: observed
+    missing_fill: 0.0
+- id: windows
+  name: patchify
+  params:
+    size:
+    - 16
+    - 16
+    stride:
+    - 8
+    - 8
+model:
+  name: unet
+  params:
+    base_channels: 2
+    depth: 2
+model_input:
+  name: field_mapping
+  params:
+    fields:
+      x: input
+model_output:
+  name: tensor
+  params: {}
+loss:
+  name: mse
+  params: {}
+optimizer:
+  name: adamw
+  params:
+    lr: 0.001
+scheduler:
+  name: none
+  params: {}
+trainer:
+  name: supervised
+  params:
+    epochs: 2
+    batch_size: 2
+    max_train_batches: 2
+    max_validation_batches: 1
+inference:
+  batch_size: 2
+  restore_field: target
+  kind: signal
+evaluation:
+  name: waveform
+  params:
+    reference_field: reference
+    metrics:
+    - mse
+    - mae
+    - snr
+outputs:
+  name: hdf5
+  params: {}

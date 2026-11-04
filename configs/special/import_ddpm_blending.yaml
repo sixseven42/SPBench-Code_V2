@@ -1,0 +1,32 @@
+sources:
+  input:
+    path: T02_pseudo_deblended_common_receiver_comp.sgy
+    format: segy
+    meaning: observed
+  target:
+    path: T02_forwarding_acoustic_common_receiver.sgy
+    format: segy
+    meaning: clean
+    related_to: input
+primary_source: input
+organization:
+  name: fixed_traces
+  params:
+    traces_per_gather: 270
+headers:
+- name: ffid
+  byte: 9
+  dtype: int32
+- name: source_x
+  byte: 73
+  dtype: int32
+- name: source_y
+  byte: 77
+  dtype: int32
+- name: receiver_x
+  byte: 81
+  dtype: int32
+- name: receiver_y
+  byte: 85
+  dtype: int32
+output: t02_comp_pair.h5

@@ -1,0 +1,5 @@
+# This output directory must not already exist.
+output_dir: /results/random_noise_ddpm_historical
+device: cuda
+num_threads: 2
+num_workers: 0

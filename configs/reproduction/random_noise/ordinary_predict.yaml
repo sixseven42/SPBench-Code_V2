@@ -1,0 +1,46 @@
+# Run the seven selected historical checkpoints through existing prediction APIs.
+format: seismic-next-batch
+schema_version: 1
+jobs:
+- id: unet
+  name: predict
+  params:
+    checkpoint: {binding: unet}
+    source_alias: seg45
+    compatibility: segc3_unet.yaml
+- id: res_unet
+  name: predict
+  params:
+    checkpoint: {binding: res_unet}
+    source_alias: seg45
+    compatibility: segc3_res_unet.yaml
+- id: atten_unet
+  name: predict
+  params:
+    checkpoint: {binding: atten_unet}
+    source_alias: seg45
+    compatibility: segc3_atten_unet.yaml
+- id: unet_plusplus
+  name: predict
+  params:
+    checkpoint: {binding: unet_plusplus}
+    source_alias: seg45
+    compatibility: segc3_unet_plusplus.yaml
+- id: scrn
+  name: predict
+  params:
+    checkpoint: {binding: scrn}
+    source_alias: seg45
+    compatibility: segc3_scrn.yaml
+- id: fbresnet
+  name: predict
+  params:
+    checkpoint: {binding: fbresnet}
+    source_alias: seg45
+    compatibility: segc3_fbresnet.yaml
+- id: ffcnn
+  name: predict
+  params:
+    checkpoint: {binding: ffcnn}
+    source_alias: seg45
+    compatibility: segc3_ffcnn.yaml

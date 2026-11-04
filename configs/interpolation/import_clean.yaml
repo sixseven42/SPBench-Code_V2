@@ -1,0 +1,9 @@
+sources:
+  clean: {path: SEG_45Shot_shots10-18.sgy, format: segy, meaning: clean}
+primary_source: clean
+organization:
+  name: fixed_traces
+  params: {traces_per_gather: 201}
+headers:
+- {name: ffid, byte: 9, dtype: int32}
+output: interpolation_clean.h5

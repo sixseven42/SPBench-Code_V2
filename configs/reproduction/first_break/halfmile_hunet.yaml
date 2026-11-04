@@ -1,0 +1,5 @@
+name: selected_halfmile_hunet
+params:
+  source_files:
+    input: Halfmile_valid.sgy
+    target: Halfmile_valid_mask.sgy

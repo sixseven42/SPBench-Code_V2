@@ -1,0 +1,98 @@
+name: selected_seg45_unet
+params:
+  source_files:
+    clean: SEG_45Shot_shots1-9.sgy
+  source_field: clean
+  source_gathers: 1809
+  gather_shape:
+  - 201
+  - 625
+  source_dt_seconds: 0.008
+  legacy_evaluation_dt: 0.002
+  split:
+    unit: field_group
+    group_fields:
+    - ffid
+    assignment: explicit
+    members:
+      train:
+      - 0
+      - 4
+      - 8
+      - 2
+      - 6
+      - 1
+      - 3
+      validation:
+      - 5
+      test:
+      - 7
+  test_ffid: 37
+  test_gathers: 201
+  test_start_gather: 1407
+  model:
+    name: unet
+    params:
+      in_channels: 1
+      out_channels: 1
+      base_channels: 32
+      depth: 4
+  normalization:
+    method: max_abs
+    scope: gather
+    epsilon: 1.0e-06
+    state_source: clean_reference
+  noise:
+    kind: gaussian
+    snr_db: 5.0
+    seed: 42
+    rng: PCG64
+    population: selected_test_in_source_order
+  patch:
+    size:
+    - 128
+    - 256
+    overlap: 0.5
+  accumulator_dtype: float32
+  metric_domain: reference_normalized_after_overlap_reconstruction
+  metrics:
+  - snr
+  - psnr
+  - ssim
+  - mae
+  - mse
+  - rmse
+  metric_params:
+    psnr_peak: 1.0
+    ssim_data_range: 2.0
+    eps: 1.0e-12
+    ssim_window_size: 11
+    ssim_sigma: 1.5
+  binned_params:
+    eb_enabled: true
+    eb_bins:
+    - - 5
+      - 20
+    - - 20
+      - 40
+    - - 40
+      - 70
+    - - 70
+      - 100
+    eb_smooth_sigma: 1.0
+    fb_enabled: true
+    fb_rel_threshold: 0.001
+    fb_band_ratios:
+    - 0.2
+    - 0.3
+    - 0.3
+    - 0.2
+    fb_band_names:
+    - low
+    - mid
+    - high
+    - very_high
+    fb_taper_width: null
+    eps: 1.0e-08
+  batch_size: 4
+  max_figures: 1

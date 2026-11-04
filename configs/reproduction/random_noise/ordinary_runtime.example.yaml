@@ -1,0 +1,17 @@
+# Replace machine paths; each checkpoint must match its selected recipe.
+output_dir: /results/random_noise_historical_batch
+profiles:
+  default:
+    device: cuda
+    num_threads: 2
+    num_workers: 0
+    sources:
+      seg45: /data/seg45.h5
+files:
+  unet: /weights/unet/gaussian_snr5_seed42/best.pt
+  res_unet: /weights/res_unet/gaussian_snr5_seed42/best.pt
+  atten_unet: /weights/atten_unet/gaussian_snr5_seed42/best.pt
+  unet_plusplus: /weights/unet_plusplus/gaussian_snr5_seed42/best.pt
+  scrn: /weights/SCRN/gaussian_snr5_seed42/best.pt
+  fbresnet: /weights/fbresnet/gaussian_snr5_seed42/best.pt
+  ffcnn: /weights/ffcnn/gaussian_snr5_seed42/best.pt

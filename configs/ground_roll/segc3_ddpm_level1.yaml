@@ -1,0 +1,167 @@
+# Full-budget functional recipe. Review CONFIG_DIFFERENCES.md before training.
+# Paths and resources belong in runtime; old checkpoints use the replay entry.
+format: seismic-special-ground-roll-ddpm-experiment
+schema_version: 1
+experiment:
+  name: segc3_ddpm_level1_seed42_v3
+  seed: 42
+task:
+  name: ground_roll
+  target_meaning: noise
+  output_meaning: clean
+# Prepared HDF5 binding and complete-gather split; see task differences.
+data:
+  source_alias: prepared
+  roles:
+    input: input
+    target: target
+    clean: clean
+  split:
+    unit: field_group
+    group_fields:
+    - ffid
+    assignment: explicit
+    members:
+      train:
+      - 0
+      - 1
+      - 2
+      - 3
+      - 4
+      - 5
+      - 6
+      validation:
+      - 7
+      test:
+      - 8
+# Ordered processing; target/reference meanings must match the source.
+data_pipeline:
+- id: scale
+  name: normalize
+  params:
+    method: max_abs
+    scope: gather
+    state_source: input
+    apply_to:
+    - input
+    - target
+    epsilon: 1.0e-08
+- id: windows
+  name: patchify
+  params:
+    size:
+    - 128
+    - 256
+    overlap: 0.5
+# Historical full network dimensions, strictly loadable without relaxed keys.
+model:
+  name: ground_roll_ddpm
+  params:
+    in_channels: 3
+    out_channels: 2
+    base_channels: 64
+    channel_mults:
+    - 1
+    - 2
+    - 4
+    - 8
+    - 8
+    time_emb_dim: 256
+    num_res_blocks: 1
+model_input:
+  name: field_mapping
+  params:
+    fields:
+      x: input
+model_output:
+  name: tensor
+  params: {}
+# Historical formula; complete-label constraints are enforced by the component.
+loss:
+  name: l1
+  params:
+    reduction: mean
+# Historical optimizer parameters; omitted defaults come from the shared schema.
+optimizer:
+  name: adam
+  params:
+    lr: 0.0001
+# Epoch scheduler over the full training budget.
+scheduler:
+  name: cosine
+  params:
+    min_lr: 1.0e-06
+    t_max: 100
+# Full budget, no batch limits; best is saved whenever validation improves.
+trainer:
+  name: ground_roll_ddpm
+  params:
+    # Validate every 10 completed epochs and at completion.
+    validation_interval: 10
+    epochs: 100
+    batch_size: 110
+    shuffle: true
+    grad_clip: 1.0
+    max_train_batches: null
+    max_validation_batches: null
+    checkpoint_interval: 20
+# New-checkpoint prediction; historical replay has its own frozen protocol.
+inference:
+  batch_size: 32
+  restore_field: input
+  kind: residual
+  subtract_from_input: false
+# Original-amplitude waveform metrics, or explicit first-arrival rules.
+evaluation:
+  name: waveform_full
+  params:
+    reference_field: clean
+    input_field: input
+    metrics:
+    - mse
+    - mae
+    - snr
+    - psnr
+    energy_bins:
+    - - 5
+      - 20
+    - - 20
+      - 40
+    - - 40
+      - 70
+    - - 70
+      - 100
+    energy_smooth_sigma: 1.0
+    frequency_bands: true
+    frequency_threshold: 0.001
+    frequency_ratios:
+    - 0.2
+    - 0.3
+    - 0.3
+    - 0.2
+    frequency_names:
+    - low
+    - mid
+    - high
+    - very_high
+    epsilon: 1.0e-08
+# Output controls supported by this lifecycle; see documented omissions.
+outputs:
+  name: hdf5
+  params:
+    max_figures: 5
+    comparison_layout: residual
+reconstruction_loss:
+  name: mse
+  params: {}
+diffusion:
+  name: ground_roll_ddpm_linear
+  params:
+    num_timesteps: 1000
+    beta_start: 0.0001
+    beta_end: 0.02
+    eval_sample_steps: 20
+    inference_steps: 20
+    use_ddim: true
+    ddim_eta: 0.0
+    seed: 0

@@ -1,0 +1,13 @@
+sources:
+  input: {path: shots.sgy, format: segy, meaning: observed}
+  target: {path: labels.sgy, format: segy, meaning: clean, related_to: input}
+primary_source: input
+organization:
+  name: header_groups
+  params:
+    keys:
+      - {name: line, byte: 13, dtype: int32}
+      - {name: ffid, byte: 9, dtype: int32}
+endian: auto
+geometry: true
+output: paired.h5

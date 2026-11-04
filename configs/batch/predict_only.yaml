@@ -1,0 +1,8 @@
+format: seismic-next-batch
+schema_version: 1
+jobs:
+- id: predict_external
+  name: predict
+  params:
+    checkpoint: {binding: model}
+    source_alias: external

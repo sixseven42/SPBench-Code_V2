@@ -1,0 +1,130 @@
+# 首组正式实验：用户确认50完整轮次、单卡、固定噪声与独立clean评价。
+# 从已验收noise_clean_gather配方派生，独立实验身份，不更改原验证配置。
+format: seismic-next-experiment
+schema_version: 1
+experiment:
+  name: segc3_unet_clean_gather_formal_v1
+  seed: 42
+task:
+  name: random_noise
+  target_meaning: clean
+  output_meaning: clean
+data:
+  source_alias: prepared
+  roles:
+    clean: clean
+  # 以下索引绑定已核验来源的FFID首次出现顺序，不能套到任意新文件。
+  # train=1,2,3,10,13,34,35；validation=36；test=37。
+  split:
+    unit: field_group
+    group_fields:
+    - ffid
+    assignment: explicit
+    members:
+      train:
+      - 0
+      - 4
+      - 8
+      - 2
+      - 6
+      - 1
+      - 3
+      validation:
+      - 5
+      test:
+      - 7
+data_pipeline:
+- # 整道集固定高斯5dB；由来源/道集/seed确定，每轮一致，不另存整份含噪数据。
+  id: noise
+  name: add_noise
+  stages:
+  - train
+  - validation
+  - test
+  params:
+    source: clean
+    output: input
+    kind: gaussian
+    snr_db: 5
+    seed: 42
+    refresh: fixed
+- id: target
+  name: target
+  stages:
+  - train
+  - validation
+  - test
+  params:
+    source: clean
+    output: target
+    kind: copy
+- # 使用含噪input的道集最大绝对值，input/target共享尺度。
+  id: scale
+  name: normalize
+  params:
+    method: max_abs
+    scope: gather
+    state_source: input
+    apply_to:
+    - input
+    - target
+- id: windows
+  name: patchify
+  params:
+    size:
+    - 128
+    - 256
+    stride:
+    - 64
+    - 128
+model:
+  name: unet
+  params:
+    # 正式首组采用32个基础通道、4级下采样。
+    base_channels: 32
+    depth: 4
+model_input:
+  name: field_mapping
+  params:
+    fields:
+      x: input
+model_output:
+  name: tensor
+  params: {}
+loss:
+  name: mse
+  params: {}
+optimizer:
+  name: adamw
+  params:
+    # 固定学习率；显式不使用权重衰减。
+    lr: 0.001
+    weight_decay: 0.0
+scheduler:
+  name: none
+  params: {}
+trainer:
+  name: supervised
+  params:
+    # 50个完整轮次，每轮覆盖全部训练与验证patch。
+    epochs: 50
+    batch_size: 32
+    shuffle: true
+    max_train_batches: null
+    max_validation_batches: null
+inference:
+  batch_size: 32
+  restore_field: target
+  kind: signal
+evaluation:
+  name: waveform
+  params:
+    reference_field: clean
+    metrics:
+    - mse
+    - mae
+    - snr
+outputs:
+  name: hdf5
+  params:
+    max_figures: 3

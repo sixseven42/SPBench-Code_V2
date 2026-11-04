@@ -1,0 +1,5 @@
+sources:
+  input: {path: input.npy, format: npy, meaning: observed}
+primary_source: input
+organization: {name: array, params: {}}
+output: imported.h5

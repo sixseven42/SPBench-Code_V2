@@ -1,0 +1,25 @@
+# Bind local SEG-Y paths in a local copy; existing arrays are imported without synthesis.
+sources:
+  input:
+    path: /path/SEGC3_shots1_9_noisy_1.0.sgy
+    format: segy
+    meaning: observed
+  target:
+    path: /path/SEGC3_shots1_9_noise_1.0.sgy
+    format: segy
+    meaning: noise
+    related_to: input
+primary_source: input
+organization:
+  name: fixed_traces
+  params:
+    traces_per_gather: 201
+headers:
+- {name: ffid, byte: 9, dtype: int32}
+- {name: source_x_raw, byte: 73, dtype: int32}
+- {name: source_y_raw, byte: 77, dtype: int32}
+- {name: receiver_x_raw, byte: 81, dtype: int32}
+- {name: receiver_y_raw, byte: 85, dtype: int32}
+endian: auto
+geometry: true
+output: /path/paired_input_noise.h5

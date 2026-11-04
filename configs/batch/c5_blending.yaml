@@ -1,0 +1,13 @@
+format: seismic-next-batch
+schema_version: 1
+jobs:
+- id: train_t02
+  name: train
+  params:
+    config: ../validation/c5_blending_unet.yaml
+- id: test_t02
+  name: test
+  params:
+    checkpoint: {job: train_t02, artifact: checkpoint}
+    manifest: {job: train_t02, artifact: split_manifest}
+    preparation: existing

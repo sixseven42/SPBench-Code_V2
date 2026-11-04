@@ -1,0 +1,5 @@
+name: selected_blending_unet
+params:
+  source_files:
+    input: T02_pseudo_deblended_common_receiver_mod.sgy
+    target: T02_forwarding_acoustic_common_receiver.sgy

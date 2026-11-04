@@ -1,0 +1,10 @@
+# Import original clean amplitudes without preprocessing or splitting.
+sources:
+  clean: {path: /data/SEG_45Shot_shots1-9.sgy, format: segy, meaning: clean}
+primary_source: clean
+organization:
+  name: fixed_traces
+  params: {traces_per_gather: 201}
+headers:
+- {name: ffid, byte: 9, dtype: int32}
+output: /data/seg45.h5

@@ -1,0 +1,37 @@
+sources:
+  input:
+    path: Halfmile_valid.sgy
+    format: segy
+    meaning: seismic_amplitude
+  target:
+    path: Halfmile_valid_mask.sgy
+    format: segy
+    meaning: first_break_step_mask
+    related_to: input
+primary_source: input
+organization:
+  name: receiver_lines
+  params:
+    shot_header:
+      name: ffid
+      byte: 9
+      dtype: int32
+    line_header:
+      name: receiver_line
+      byte: 189
+      dtype: int32
+    x_header:
+      name: raw_receiver_x
+      byte: 81
+      dtype: int32
+    y_header:
+      name: raw_receiver_y
+      byte: 85
+      dtype: int32
+    distance_floor: 1000.0
+    median_multiplier: 5.0
+headers:
+- name: trace_number
+  byte: 13
+  dtype: int32
+output: halfmile.h5

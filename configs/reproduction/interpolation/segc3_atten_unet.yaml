@@ -1,0 +1,102 @@
+name: selected_interpolation_atten_unet
+params:
+  checkpoint_epoch: 99
+  model:
+    name: atten_unet
+    params:
+      in_channels: 1
+      out_channels: 1
+      base_channels: 32
+      depth: 4
+  preparation: external_masked_patches
+  source_field: clean
+  source_gathers: 1809
+  gather_shape:
+  - 201
+  - 625
+  source_dt_seconds: 0.008
+  ffid_blocks:
+  - 16
+  - 26
+  - 17
+  - 27
+  - 18
+  - 28
+  - 19
+  - 29
+  - 20
+  gathers_per_ffid: 201
+  gain:
+    dt: 0.002
+    t0: 0.0
+    power: 1.2
+  mask:
+    mode: uniform
+    ratio: 0.5
+    uniform_stride: 2
+    uniform_offset: 0
+    seed: 42
+  patch:
+    size:
+    - 128
+    - 256
+    overlap: 0.5
+  patch_normalization: null
+  patch_restore_field: null
+  accumulator_dtype: float32
+  batch_population: ordered_test_patches
+  metric_normalization:
+    method: max_abs
+    scope: global
+    epsilon: 1.0e-08
+    state_source: complete_gained_reference
+    expected_max_abs: 1.0
+  output_observed: prediction
+  metric_population: all_elements_per_gather
+  metric_domain: global_reference_normalized_before_mask_and_patch
+  metrics:
+  - snr
+  - psnr
+  - ssim
+  - mse
+  metric_params:
+    psnr_peak: 1.0
+    ssim_data_range: 2.0
+    eps: 1.0e-12
+    ssim_window_size: 11
+    ssim_sigma: 1.5
+  binned_params:
+    eb_enabled: true
+    eb_bins:
+    - - 5
+      - 20
+    - - 20
+      - 40
+    - - 40
+      - 70
+    - - 70
+      - 100
+    eb_smooth_sigma: 1.0
+    fb_enabled: true
+    fb_rel_threshold: 0.001
+    fb_band_ratios:
+    - 0.2
+    - 0.3
+    - 0.3
+    - 0.2
+    fb_band_names:
+    - low
+    - mid
+    - high
+    - very_high
+    fb_taper_width: null
+    eps: 1.0e-08
+  input_normalization:
+    method: max_abs
+    scope: global
+    epsilon: 1.0e-08
+    state_source: complete_gained_reference
+    expected_max_abs: 115.39352416992188
+  batch_size: 64
+  source_files:
+    clean: SEG_45Shot_shots10-18.sgy

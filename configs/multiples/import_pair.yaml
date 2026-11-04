@@ -1,0 +1,10 @@
+sources:
+  input: {path: total_nodw.sgy, format: segy, meaning: observed}
+  target: {path: multiples.sgy, format: segy, meaning: noise, related_to: input}
+primary_source: input
+organization:
+  name: fixed_traces
+  params: {traces_per_gather: 638}
+headers:
+- {name: ffid, byte: 9, dtype: int32}
+output: multiples_pair.h5

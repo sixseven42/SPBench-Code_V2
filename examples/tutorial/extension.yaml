@@ -1,0 +1,116 @@
+# 教学扩展的完整实验；公共参数解释见experiment.yaml，新增参数见reference/extensions.md。
+format: seismic-next-experiment
+schema_version: 1
+experiment:
+  name: tutorial_extension
+  seed: 42
+task:
+  name: random_noise
+  target_meaning: clean
+  output_meaning: clean
+data:
+  source_alias: prepared
+  roles:
+    input: input
+    target: target
+  split:
+    unit: gather
+    assignment: sequential
+    counts:
+    - 2
+    - 1
+    - 1
+data_pipeline:
+- id: scale
+  name: normalize
+  stages:
+  - train
+  - validation
+  - test
+  - predict
+  params:
+    method: max_abs
+    scope: gather
+    state_source: input
+    apply_to:
+    - input
+    - target
+    epsilon: 1.0e-06
+- id: tutorial_scale
+  name: tutorial_scale
+  params:
+    factor: 2.0 # 固定可逆倍数；预测恢复时除同一倍数。
+    apply_to:
+    - input
+    - target
+- id: windows
+  name: patchify
+  stages:
+  - train
+  - validation
+  - test
+  - predict
+  params:
+    size:
+    - 16
+    - 16
+    stride:
+    - 8
+    - 8
+model:
+  name: tutorial_affine
+  params:
+    initial_gain: 1.0 # 可学习增益初值，不是归一化状态。
+    initial_bias: 0.0 # 可学习偏置初值。
+model_input:
+  name: field_mapping
+  params:
+    fields:
+      x: input
+model_output:
+  name: tensor
+  params: {}
+loss:
+  name: tutorial_scaled_mse
+  params:
+    coefficient: 2.0 # 同时缩放反向传播与整轮loss日志。
+optimizer:
+  name: adamw
+  params:
+    lr: 0.001
+    betas:
+    - 0.9
+    - 0.999
+    eps: 1.0e-08
+    weight_decay: 0.0
+    amsgrad: false
+scheduler:
+  name: none
+  params: {}
+trainer:
+  name: supervised
+  params:
+    epochs: 1
+    batch_size: 2
+    shuffle: true
+    grad_clip: null
+    max_train_batches: 2
+    max_validation_batches: 1
+inference:
+  batch_size: 2
+  interpretation:
+    name: waveform
+    params:
+      restore_field: target
+      kind: signal
+      subtract_from_input: false
+      restore_order: patch_then_merge
+evaluation:
+  name: tutorial_mse
+  params:
+    reference_field: target # 原幅值参考角色，不是网络域标签数组。
+outputs:
+  name: hdf5
+  params:
+    max_figures: 1
+    percentile: 99.0

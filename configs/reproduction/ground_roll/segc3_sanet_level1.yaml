@@ -1,0 +1,103 @@
+name: selected_ground_roll_sanet
+params:
+  checkpoint_epoch: 198
+  model:
+    name: sanet
+    params:
+      in_channels: 1
+      out_channels: 1
+      base_channels: 32
+      num_blocks: 8
+      kernel_sizes:
+      - 3
+      - 5
+      - 7
+  preparation: paired_loaded_source
+  source_files:
+    input: SEGC3_shots1_9_noisy_1.0.sgy
+    target: SEGC3_shots1_9_noise_1.0.sgy
+  source_fields:
+    input: input
+    noise: target
+  source_gathers: 1809
+  gather_shape:
+  - 201
+  - 625
+  source_dt_seconds: 0.008
+  legacy_evaluation_dt: 0.002
+  split:
+    unit: field_group
+    group_fields:
+    - ffid
+    assignment: explicit
+    members:
+      train:
+      - 0
+      - 1
+      - 2
+      - 3
+      - 4
+      - 5
+      - 6
+      validation:
+      - 7
+      test:
+      - 8
+  test_ffid: 13
+  test_gathers: 201
+  test_start_gather: 1608
+  normalization:
+    method: max_abs
+    scope: global
+    epsilon: 1.0e-08
+    state_source: input
+    fit_population: loaded_source
+    expected_max_abs: 1.9999990463256836
+  patch:
+    size:
+    - 128
+    - 256
+    overlap: 0.5
+  accumulator_dtype: float32
+  batch_population: ordered_test_patches
+  metric_domain: input_normalized_clean_after_noise_overlap
+  metrics:
+  - snr
+  - psnr
+  - ssim
+  - mae
+  - mse
+  - rmse
+  metric_params:
+    psnr_peak: 1.0
+    ssim_data_range: 2.0
+    eps: 1.0e-12
+    ssim_window_size: 11
+    ssim_sigma: 1.5
+  binned_params:
+    eb_enabled: true
+    eb_bins:
+    - - 5
+      - 20
+    - - 20
+      - 40
+    - - 40
+      - 70
+    - - 70
+      - 100
+    eb_smooth_sigma: 1.0
+    fb_enabled: true
+    fb_rel_threshold: 0.001
+    fb_band_ratios:
+    - 0.2
+    - 0.3
+    - 0.3
+    - 0.2
+    fb_band_names:
+    - low
+    - mid
+    - high
+    - very_high
+    fb_taper_width: null
+    eps: 1.0e-08
+  batch_size: 32

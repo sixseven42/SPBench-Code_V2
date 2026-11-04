@@ -1,0 +1,91 @@
+# 直接预测干净波形的入门配置；所有示例值用于小数据流程检查，不是效果推荐参数。
+format: seismic-next-experiment  # 固定：这是单次实验配置，不能写成导入或批量格式。
+schema_version: 1  # 固定：配置合同版本，不是训练轮数。
+experiment:  # 实验标识和训练随机性。
+  name: tutorial_direct_clean  # 可读名称；改名不会改变任务或模型。
+  seed: 42  # 只控制模型初始化/训练打乱，划分和退化有各自seed。
+task:  # 声明科学含义。
+  name: random_noise  # 用于标识，不是组件白名单。
+  target_meaning: clean  # HDF5映射target必须真的是clean。
+  output_meaning: clean  # 最终恢复结果为clean；评价需要同含义参考。
+data:  # 已有HDF5的绑定、角色及集合分配。
+  source_alias: prepared  # 从runtime.sources.prepared查实际路径。
+  roles:  # 左侧运行角色；右侧HDF5字段名。
+    input: input  # 已有含噪波形。
+    target: target  # 已有干净监督标签，不重新合成。
+  split:  # 先分集合，再按每个道集切patch。
+    unit: gather  # 本例按道集；真实整炮可选field_group并保留FFID。
+    assignment: sequential  # 按源顺序，不需要也不允许附加random seed。
+    counts: [2, 1, 1]  # train/validation/test单位数，总共需要4个道集。
+data_pipeline:  # 列表顺序就是执行顺序。
+  - id: scale  # 唯一步骤id，关联统计状态和逆处理。
+    name: normalize  # 注册的归一化组件。
+    stages: [train, validation, test, predict]  # 外部预测使用相同处理规则。
+    params:  # 这些参数只属于normalize。
+      method: max_abs  # 除以最大绝对值；不减均值。
+      scope: gather  # 每个当前道集分别取输入统计，不是global。
+      state_source: input  # 标签不参与拟合当前输入尺度。
+      apply_to: [input, target]  # 标签共享input尺度；无标签predict允许缺target。
+      epsilon: 1.0e-6  # 正的分母保护，不是噪声强度。
+  - id: windows  # 与scale不同的唯一步骤名。
+    name: patchify  # 规则窗口，不重新分配集合。
+    stages: [train, validation, test, predict]  # 四阶段都切同样尺寸。
+    params:
+      size: [16, 16]  # [道数,时间样点数]；不表示毫秒。
+      stride: [8, 8]  # 两轴步长；不能同时配置overlap。
+model:  # 只选择网络；不绑定损失、设备或数据。
+  name: unet  # 注册名区分大小写。
+  params:
+    in_channels: 1  # batch通道数，不是输入道集的道数。
+    out_channels: 1  # 单个clean波形输出。
+    base_channels: 2  # 小宽度只用于快速验证；不是库默认值。
+    depth: 2  # 两级池化；patch必须足够大。
+model_input:  # 适配forward的参数。
+  name: field_mapping
+  params:
+    fields: {x: input}  # 调用model(x=batch.fields['input'])。
+model_output:  # 本模型直接返回Tensor。
+  name: tensor
+  params: {}  # 本适配器没有参数，不需要猜key。
+loss:  # 在网络归一化域计算训练目标。
+  name: mse
+  params: {}  # 有效结构∩标签上的平方误差均值。
+optimizer:  # 每个有效训练batch更新参数。
+  name: adamw
+  params:
+    lr: 0.001  # 学习率；示例取值，不承诺最优。
+    betas: [0.9, 0.999]  # 一阶/二阶矩衰减系数。
+    eps: 1.0e-8  # 优化器分母稳定项，与normalize.epsilon不同。
+    weight_decay: 0.0  # AdamW解耦权重衰减；本例关闭。
+    amsgrad: false  # 不启用AMSGrad变体。
+scheduler:  # 按epoch调度学习率。
+  name: none
+  params: {}  # 不改变学习率，无可填参数。
+trainer:
+  name: supervised  # 共享监督循环，六任务复用。
+  params:
+    epochs: 1  # 总轮数；续训填写更大的总数，不是增加量。
+    batch_size: 2  # 每次2个patch，不是2个道集。
+    shuffle: true  # 按训练seed逐轮打乱训练样本。
+    grad_clip: null  # 不限制梯度范数；正值才启用。
+    max_train_batches: 2  # 演示仅更新两批；正式训练需评估后移除限制。
+    max_validation_batches: 1  # 演示仅验证一批，不声称完整验证效果。
+inference:
+  batch_size: 2  # 推理batch独立于训练batch。
+  interpretation:  # 显式解释，不与同层旧式恢复参数混写。
+    name: waveform
+    params:
+      restore_field: target  # 撤销与target对应的归一化状态链。
+      kind: signal  # 直接预测clean；如有仿射偏置也需恢复。
+      subtract_from_input: false  # 已是clean，不再用input减它。
+      restore_order: patch_then_merge  # 每patch逆处理后再重叠融合。
+evaluation:
+  name: waveform
+  params:
+    reference_field: target  # 原幅值clean参考，必须匹配最终输出含义。
+    metrics: [mse, mae, snr]  # 原幅值逐道集评价；不同于训练loss。
+outputs:
+  name: hdf5  # 保存标准数值结果，图像另存。
+  params:
+    max_figures: 1  # 最多一张道集图；0仅关闭绘图。
+    percentile: 99.0  # 用input绝对值百分位确定共同色阶，仅影响图像。

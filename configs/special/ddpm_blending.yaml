@@ -1,0 +1,104 @@
+# 已有T02_comp/seed42方法的连接验证预算；历史复现另走固定replay协议。
+format: seismic-special-ddpm-experiment
+schema_version: 1
+experiment:
+  name: t02_comp_ddpm_connection_check
+  seed: 42
+task:
+  name: blending
+  target_meaning: clean
+  output_meaning: clean
+data:
+  source_alias: prepared
+  roles:
+    input: input
+    target: target
+    clean: target
+  split:
+    unit: gather
+    assignment: sequential
+    counts:
+    - 300
+    - 43
+    - 43
+data_pipeline:
+- id: scale
+  name: normalize
+  params:
+    method: max_abs
+    scope: gather
+    state_source: input
+    apply_to:
+    - input
+    - target
+- id: windows
+  name: patchify
+  params:
+    size:
+    - 128
+    - 256
+    stride:
+    - 64
+    - 128
+model:
+  name: ddpm
+  params: {}
+model_input:
+  name: field_mapping
+  params:
+    fields:
+      x: input
+model_output:
+  name: tensor
+  params: {}
+loss:
+  name: mse
+  params: {}
+optimizer:
+  name: adamw
+  params:
+    lr: 0.0001
+    weight_decay: 1.0e-05
+scheduler:
+  name: cosine
+  params:
+    t_max: 200
+    min_lr: 1.0e-06
+trainer:
+  name: ddpm
+  params:
+    epochs: 1
+    batch_size: 2
+    max_train_batches: 2
+    max_validation_batches: 1
+    grad_clip: 1.0
+inference:
+  batch_size: 12
+  restore_field: target
+  kind: signal
+evaluation:
+  name: waveform
+  params:
+    reference_field: clean
+    metrics:
+    - mse
+    - mae
+    - snr
+outputs:
+  name: hdf5
+  params:
+    max_figures: 1
+diffusion:
+  name: linear_ddpm
+  params:
+    num_timesteps: 1000
+    beta_start: 0.0001
+    beta_end: 0.02
+    eval_sample_steps: 10
+    inference_steps: 10
+    use_ddim: true
+    ddim_eta: 0.0
+    seed: 42
+reconstruction_loss:
+  name: mse
+  params: {}

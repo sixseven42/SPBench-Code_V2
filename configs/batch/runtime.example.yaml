@@ -1,0 +1,10 @@
+output_dir: /runs/my_batch
+profiles:
+  default:
+    device: cpu
+    num_threads: 2
+    sources:
+      prepared: /data/paired.h5
+      external: /data/new_input.h5
+files:
+  model: /weights/best.pt

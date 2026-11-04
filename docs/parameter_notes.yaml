@@ -1,0 +1,472 @@
+Field name to explicit source description.: 导入后字段名到源文件说明的映射。例如 input 与 target 可来自同一NPZ的不同数组；字段名供后续roles引用，不凭文件名判断干净/噪声。
+Explicit source path, relative to the config file if supplied.: 原始文件路径。使用导入YAML时相对该文件目录解析；Python dict中的相对路径按当前目录。换路径前核对字段配对，不改变源文件。
+Source decoder; sgy files use segy.: 原文件解码方式；扩展名.sgy也写segy。选错会导致解码失败；数组需按道、时间轴准备，不自动转置。
+Required NPZ member, forbidden for other formats.: NPZ压缩包内数组键，例如input；只有NPZ必须填写，NPY和SEG-Y禁止填写。键不是HDF5字段名，后者由sources的名称决定。
+Explicit physical meaning, never inferred from filenames.: 声明物理含义，例如observed、clean、noise或first_break_step_mask。它参与监督/评价匹配，改名称不能把噪声数组变成干净数组。
+Optional physical units.: 可选物理单位字符串，例如波形的已知单位；未知时省略。只记录元信息，不自动换算幅值。
+Optional existing field relation.: 声明与哪个已有字段关联，例如target关联input；记录关系不进行时间对齐或道重排，原始配对须由使用者确认。
+Store this source as boolean validity of the named field instead of a waveform.: 将这个0/1数组保存为指定字段的有效性。1表示该标签/数值存在；不是插值的观测mask，也不能把真实零幅值当无效。
+Per-source SEG-Y endian override.: 单个SEG-Y源的字节序，优先于顶层endian；auto识别不唯一时按文件说明指定big或little。数组源不得填写。
+Field whose source establishes organization and source metadata.: 指定用哪个波形源决定道集组织、原始索引及道头。配对源共享同一索引；不能选validity字段作为主源。
+field:organization: 源道如何组织为道集，选择array/header_groups/fixed_traces/receiver_lines及对应params；导入组织不负责划分训练集合或切patch。
+field:name: 注册组件名称，区分大小写，例如SCRN；对应params由该组件定义。历史固定块可能限制为唯一名称，以本行约束为准。
+field:params: 所选组件的参数字典，详见同名组件小节。无参数时写空字典{}，不要把网络参数写进损失或处理块。
+Stable ascending within-gather sort; empty preserves source order.: 道集内部按列出的道头做稳定升序排序；多个字段依次比较。空列表保持原始顺序，改变顺序也会改变后续空间邻接含义。
+Stored header name.: 保存到HDF5中的道头名称，可用作划分group_fields或排序。名称须与实际byte/dtype对应，不能仅凭名称推断FFID。
+One-based offset in the 240-byte trace header.: 240字节道头中的一基起始字节，不是零基数组索引。示例9指第9字节；需连同整数宽度检查没有越过道头。
+Header integer encoding.: 道头整数类型及宽度；int有符号、uint无符号，16/32代表位数。选择错误可能改变分组，须依据文件头定义。
+Additional numeric trace headers to retain.: 额外保留的数值道头定义列表。需要后续整炮划分时，应在这里保留相应FFID；不是只导入波形后再猜。
+Default SEG-Y byte order; auto must yield a unique supported layout.: SEG-Y默认字节序；auto必须找到唯一支持的布局。不能把自动识别失败理解为默认big，需核查文件格式。
+Read standard SEG-Y source/receiver X/Y, scalar and coordinate units; never Z.: 是否按标准字节读取源/接收点X/Y及坐标scalar、单位。仅X/Y；会应用scalar，但不自动坐标投影或转米。
+field:metadata: 时间采样等补充元信息块。只补缺失信息，已知源信息优先；不执行重采样或改变波形长度。
+Fallback sampling interval in seconds.: 采样间隔，单位秒且须大于0。仅作缺失时补充值，例如0.002为2毫秒；会影响增益和秒单位到时。
+Fallback time origin in seconds.: 第一个采样点的时间，单位秒。仅作缺失时补充值；不要把样点编号直接填写为秒，未知时应保留未知。
+New HDF5 destination; existing files are never overwritten.: 新HDF5输出文件路径。目标已存在会报错；替换数据应选择新文件，不覆盖已有实验来源。
+Assign gathers, source-local constant-header groups, or preplanned samples.: 集合分配的单位：gather按道集，field_group按同一来源的恒定道头组合，patch按已规划窗口。它决定隔离层级，不能将分段随机划分称为整炮隔离。
+Stored header names forming a field_group tuple.: 组成分配单位的已保存道头名称列表；仅field_group需要非空。每个道集内这些字段必须恒定，无法用第一道冒充整集标识。
+Unit allocation algorithm.: sequential按单位顺序分配；random先按显式seed打乱；explicit使用给定索引。更改算法会更改成员，需新实验身份。
+Positive weights in train/validation/test order; normalized before largest-remainder allocation.: 训练/验证/测试的三个正权重，按此顺序填写。按分配单位而非道数计算，用最大余数法取整；与counts二选一，不保证小数据的每集都非空。
+Exact unit counts summing to all selected units.: 训练/验证/测试的三个精确单位数，总和必须等于全部选定单位数。例如[2,1,1]需要4个单位；不是每批样本数。
+Explicit PCG64 seed for random assignment only.: 仅random分配时使用的非负随机种子，控制PCG64成员打乱；顺序或显式分配时不要填写。它与训练初始化seed分开。
+Explicit unit indices in deterministic source/gather order; cover every unit exactly once.: explicit分配的三组零基单位索引；须完整覆盖且无重复，顺序由源/道集或字段组确定。索引不是SEG-Y里显示的炮号。
+field:train: 训练单位索引列表，零基且非空；只用此集合更新参数、拟合全局处理状态，不将测试成员放入此处。
+field:validation: 验证单位索引列表，零基且非空；用于监控与选择best权重，不参与梯度更新或全局统计拟合。
+field:test: 测试单位索引列表，零基且非空；训练结束后独立评价，用保存的manifest重放成员。
+Independent canonical experiment format.: 实验文件的固定格式标识，用来区分导入/批量/历史配置；按示例原样填写，不用实验名称替代。
+New experiment schema version.: 实验schema版本号，当前允许值由本行const给出。表示配置合同版本，不是模型训练轮数。
+Experiment name and explicit model/shuffle seed.: 实验的可读名称和训练随机种子块；名称用于辨认实验，seed控制初始化及训练打乱，处理随机过程另配。
+Human-readable run name.: 便于人阅读的实验名，建议含任务、模型和关键条件；本字段不自动设置任务、网络或科学参数。
+Nonnegative model initialization and epoch-shuffle seed; processing steps keep explicit seeds.: 控制模型初始化和逐轮训练样本打乱的非负整数。改它进行独立训练；划分seed和噪声/mask
+  seed不会随之改变。
+Scientific target and output meaning, independent of model name.: 声明监督目标与最终输出的科学含义，独立于网络名。噪声监督可输出clean，但需配套逆处理与残差相减。
+Task label; not a per-task component whitelist.: 任务标签用于标识实验；合法组合由组件能力和字段检查决定。改标签不会自动建立mask或切换损失。
+Must agree with existing stored target FieldSpec.: 训练目标的物理含义，须与映射/构造的target一致；clean、noise、阶跃标签不能只更名替换。
+Meaning of restored output; a matching reference is needed for metrics.: 最终恢复结果的物理含义。只有存在同含义参考才有对应指标；例如噪声监督相减后是clean，应选择独立clean参考。
+Source alias, explicit role mapping and unit assignment.: 绑定已有HDF5来源、角色映射、筛选与划分。机器路径放runtime，数据处理步骤放data_pipeline。
+Runtime source binding key; no machine path in scientific configuration.: 在runtime.sources中查找的别名，例如prepared。这里填写别名，不是文件路径或摘要；运行时必须提供对应绑定。
+Runtime role to existing source field mapping; target is supervision-only.: '左侧为运行角色、右侧为HDF5字段名，例如target: noise。target只作监督；额外clean可作为独立评价参考，不自动生成。'
+Task-independent allocation; patch units are planned before assignment.: 统一划分配置，与任务名无关；patch单位需要先规划窗口，并检查跨集合窗口重叠。普通共享test入口目前要求完整道集成员。
+Optional registered gather eligibility before allocation; reused at prediction.: 可选的道集资格筛选，在划分前执行；独立预测复用权重绑定的规则。筛选不会修改原文件或把被排除道集编号重排。
+Ordered registered steps including stages and actual patch stride.: 按列表顺序执行的处理步骤；每步有id/name/params/stages。先后顺序决定数值与统计范围，不能只改注释声称等价。
+Registered network constructor and parameters.: 网络的注册名及构造参数。改变宽度/深度等通常改变权重形状；已有checkpoint推理复用绑定模型，不任意替换配置。
+Explicit model argument or channel composition.: 把数据字段送入forward参数，或按顺序拼成通道。配置中的参数名必须对应模型forward；mask需要显式传递。
+Explicit primary model output selection.: 选择网络原始返回值中的主预测和辅助输出。主预测用于推理；辅助输出仅在loss显式声明依赖时用于训练。
+Registered valid-element loss.: 训练目标函数组件，消费预测、target及其有效性/辅助依赖。它的数值域通常为网络域，与原幅值测试指标不同。
+Registered parameter update rule.: 参数更新算法与超参数，例如adamw。只在训练执行；改变算法或参数属于新训练方案，续训需遵守状态绑定。
+Registered epoch learning rate rule.: 逐epoch调整学习率的规则；none表示不调整。配置不按每个batch调度，续训会恢复已有调度状态。
+Shared supervised lifecycle parameters.: 共享监督训练生命周期，包括轮数、batch及调试上限；普通模型共用，不因任务另选私有trainer。
+Batching and explicitly matched restoration semantics.: 独立推理的批量和结果解释/恢复设置。输入科学处理来自权重，不能在这里悄悄换归一化。
+Bounded prediction batch size.: 一次forward的patch数量，单位样本个数；增大通常提高显存占用。历史复现可能对数值批次敏感，不能保证任意batch结果逐位相同。
+Field whose recorded transformations the output reverses.: 选择输出应撤销哪一个字段的已保存变换链，例如target。字段须有匹配状态，不能任意填input掩盖目标域不一致。
+signal/direct_noise include affine offsets; residual reverses slopes only.: signal与direct_noise恢复缩放和偏置；residual只恢复斜率。对归一化后差值应用偏置会错误，须按目标实际构造方式选择。
+Subtract restored noise from the original input when explicitly selected.: 是否用原幅值input减去恢复后的噪声，得到clean。只在噪声语义匹配时开启；不应对已经是clean的预测再次相减。
+Explicit registered output interpretation; mutually exclusive with legacy restoration keys.: 显式解释组件，例如waveform或first_break；与旧式restore_field/kind等同层恢复字段互斥。新配置建议完整声明一种写法。
+Explicit result evaluator or existing original-amplitude metrics selection.: 测试结果的评价组件/指标列表，不是训练loss。无参考时不生成假指标，输出not_applicable。
+Metrics in the restored original-amplitude domain.: 旧式波形写法的指标名称列表，计算域为逆处理后的原幅值。新配置可用evaluation.name/params等价表达，不能与两种形式混写。
+Registered evaluator; omit only for the existing waveform metrics form.: 评价组件的注册名；仅已有波形简写可省略，初至需显式first_break_picks。none明确关闭评价。
+Parameters of the selected evaluator.: 所选评价组件参数；例如reference_field或tolerances，按对应组件小节填写，不接受任意旧指标名。
+HDF5 result writer and display-only figure parameters.: HDF5输出及展示图设置。图像参数只控制展示，不改变预测数组、训练loss或评价结果。
+Maximum per-run gather figures; zero disables plotting.: 每次运行最多绘制的道集图数量；0关闭绘图，HDF5和指标仍保存。大量道集建议先看少量图。
+Input-only absolute percentile for shared figure display range.: 用input绝对值的百分位确定共享色阶，单位百分数。提高会容纳更大振幅、降低对比；只影响图像，不能当数据裁剪。
+Source alias to paths; excluded from scientific configuration.: 来源别名到一个或多个HDF5路径的映射；训练用data.source_alias选取，预测通常直接由命令传入来源。路径不参与科学配置。
+New run directory; never overwrite another run.: 新的单次运行输出目录。已有目录会拒绝覆盖；每次训练、测试、预测、续训使用不同目录，便于追溯。
+Execution device; CUDA uses the explicitly visible runtime device.: cpu或cuda执行设备。CUDA设备由进程可见GPU决定；使用CUDA_VISIBLE_DEVICES选择卡，不在device填写任意编号字符串。
+DataLoader subprocess count.: 每个DataLoader的子进程数量；0在主进程加载，适合首次排错。增大会增加并行I/O及内存占用，不等于训练GPU数。
+Per-worker prepared-gather ndarray cache budget.: 每个worker的已准备道集缓存上限，单位字节；不是整个进程总内存上限。多个worker各自持有预算，内存不足可降低。
+PyTorch CPU threads.: PyTorch CPU线程数；避免与多个worker叠加过度并行。它是执行资源参数，不改变数据划分或训练轮数。
+Epoch-boundary checkpoint to resume; output goes to a new directory.: 要续训的epoch边界checkpoint路径；使用artifacts中的last_checkpoint，并将总epochs设为更大值。恢复优化器、随机和处理状态，输出到新目录。
+Unique state and step identity.: 步骤唯一名称，供状态、来源和逆处理关联。重名被拒绝；改变id可能改变处理身份，不是任意装饰性注释。
+Registered processing component.: 处理组件注册名，例如normalize或trace_mask；选择组件才决定实际处理，id只是实例名。
+Component-owned parameter mapping.: 当前处理组件自己的参数字典；不同组件同名参数可能含义不同，请阅读对应小节。
+Recorded computed stride; must agree with builder parameters.: 由patch参数推导后记录的实际步长；正常手写配置可省略。若提供须与size/stride或overlap计算一致，不用它绕过校验。
+Explicit executing stages; scientific transforms used for prediction must include predict.: 执行阶段列表。训练=train，验证=validation，测试=test，外部预测=predict；加噪/构造target/生成mask须排除predict，科学恢复所需步骤则应覆盖predict。
+Total completed epoch target.: 训练应达到的总epoch数；续训时不是额外增加的轮数。轮次日志为零基epoch，设置小值只适合流程检查。
+Training and validation batch size.: 训练和验证一次使用的patch样本数，非道集数。增大会增加显存及改变每次更新的统计总体，不自动调大学习率。
+Deterministic epoch-seeded training shuffle.: 是否每轮按训练seed确定性打乱训练样本；不重新划分集合。验证/测试仍固定成员和顺序。
+Optional gradient norm clipping.: 可选梯度范数上限；null不裁剪，正数在更新前限制过大梯度。它会改变训练，不能作为错误标签或不稳定loss的替代修复。
+Explicit bounded smoke limit, not a full epoch when set.: 每轮最多训练多少batch；null表示完整遍历。非null是显式短跑限制，教程示例保留它，正式实验应审慎移除。
+Explicit validation limit recorded in the protocol.: 每轮最多验证多少batch；null表示完整验证。非null时best权重只根据限定验证总体选择，不能称为完整验证结果。
+existing consumes observed inputs; synthetic executes fixed test-stage construction before normalization.: existing使用已有观测输入；synthetic按权重绑定test步骤先固定生成退化。两者都不训练、不重新划分外部来源；clean-only源需要synthetic。
+Batch plan schema identity.: 批量清单固定格式标识，区分单次实验配置；按表中常量填写。
+Batch plan schema version.: 批量清单合同版本；与单次模型或数据schema版本分开，不随job数量修改。
+Continue independent jobs or stop after a failed action; interrupted processes always stop.: 任务失败后continue继续独立任务，stop停止后续任务；依赖失败的任务仍blocked。进程中断总是停止，重开由恢复合同处理。
+Ordered explicit jobs; references must name an earlier job.: 按顺序排列的显式任务列表；job引用只能指向前面的训练任务。不会自动展开模型与seed的笛卡尔积。
+Unique readable directory-safe job identity.: 批量任务的可读目录安全名称，用于引用和jobs子目录；唯一且不能含路径分隔符。不是模型注册名。
+Existing public API action.: 选择train/test/predict公共动作；params必须按此动作schema填写。它不执行任意Shell命令。
+Action-owned parameters, validated against the corresponding schema.: 当前批量动作的参数；train配置、test成员和predict来源不同，见batch_action对应小节。
+Machine profile name in the batch runtime.: 从批量runtime.profiles选择机器配置的名称；多个任务可选择不同来源/设备，首批仍顺序执行。
+Batch workspace; an existing matching workspace resumes without overwriting attempts.: 批量工作目录；同一已冻结计划可重新打开恢复，不能换配置后复用原身份。每次尝试另建attempt，不覆盖失败记录。
+Named existing single-run resources and dataset path bindings.: 名称到单次运行资源配置的映射；每个profile可含sources/device等，输出由批量器分配。不是模型超参数列表。
+Named external checkpoint or split-manifest paths; no user-supplied digests.: 外部权重或划分清单的可读文件别名到路径映射；任务使用binding引用，无需用户填写SHA。
+Explicit batch or single-run directories; relative paths use the current directory.: 一个或多个批量/单次运行目录；相对当前工作目录解析，重复同一规范目录去重。不要传原始数据文件或任意父目录期待递归猜测。
+New directory outside input trees for results.csv, results.md and results.json.: 新的汇总目录，必须位于输入运行树之外；输出results.csv/md/json。重复汇总使用新目录，不覆盖子运行产物。
+Contiguous shot identity; retained for whole-shot splitting.: 连续炮块标识道头；供先按炮分段并保留整炮划分身份。非连续同值块不会在此组织器中自动合并。
+Receiver line identity; nonzero values take precedence.: 接收线标识道头；同一炮中存在非零线号时优先按相邻变化分段。全零情况才采用原始坐标距离规则。
+Raw receiver X header; coordinate scalar is not applied.: 接收点原始X坐标的道头定义；本组织规则不应用坐标scalar，以保持已确认的切段阈值含义。
+Raw receiver Y header; coordinate scalar is not applied.: 接收点原始Y坐标的道头定义；和X共同计算相邻距离。不得用已经投影或缩放的坐标替换而仍声称旧规则相同。
+Minimum raw-coordinate neighbor jump threshold.: 相邻接收点跳变阈值的下限，单位为原始坐标数值单位。真实阈值取它与倍数×正距离中位数的较大者；修改会改变分段。
+Multiplier of the median positive neighbor distance.: 正的非零相邻距离中位数乘数，无量纲；和distance_floor共同控制接收线切段。不是插值窗口大小。
+Ascending tuple of header grouping keys.: 一个或多个分组道头定义，按tuple升序组织；相同键的非连续道可合并。每个键均需明确name/byte/dtype。
+Group size; incomplete tail is discarded.: 每道集固定道数，单位道；末尾不足会被丢弃并记录。只有确知原文件布局时使用，不应任意设201来适配所有数据。
+Minimum original traces per eligible gather, inclusive; before padding or degradation.: 原始道集的最小道数，包含边界，在补齐/退化前筛选。低于门槛的道集不进入实验，不修改源文件；全被排除会报错。
+Reference normalization formula.: 归一化公式，与scope统计范围独立。max_abs除最大绝对值；mean_std减均值除标准差；minmax=(x-min)/max(max-min,epsilon)，拟合总体通常映到[0,1]，共享input尺度的标签或新数据可能超出该区间。
+  pan2020_symmetric=(x/max(max(abs(x)),epsilon)+1)/2，零幅值映到0.5。
+Statistic population; patch currently supports max_abs only.: 拟合统计的总体：global只使用训练成员并在推理冻结复用；gather/trace/patch使用当前输入局部统计。patch目前只支持max_abs，不能假设所有方法×范围都可组合。
+Positive denominator floor saved with state.: 正的分母保护下限，与统计状态保存。它防止零尺度除法，但不是噪声强度；应与输入数值尺度相容，不宜任意放大。
+Current input field used to fit statistics; never a current label.: 用于拟合统计的输入字段，通常input；标签不能参与当前输入尺度拟合。target通过apply_to共享相同状态，而非另拟合一套。
+? 'Optional aligned input observation field: bool or numeric 0/1, where 1 means observed. Excludes missing points from fit statistics;
+  requires missing_fill.'
+: 同形观测mask字段：bool或0/1，1表示已观测。只用观测位置拟合统计，须同时指定missing_fill；不会把缺道标签自动判为无效。
+? Explicit finite normalized-domain fill for unobserved input points; required exactly when observed_mask is set. Does not mask targets
+  or predictions.
+: 未观测input在归一化域中的显式填充值，必须有限；仅与observed_mask成对使用。通常示例取0，但并非自动填默认，不会覆盖target或预测。
+Aligned fields transformed with the same state.: 共享同一统计状态的字段列表，例如[input,target]。目标应共享输入尺度；观测mask不列入这里，外部预测允许缺监督字段。
+Patch trace/time shape; undersized gathers are right-padded.: patch尺寸，顺序为[道数,时间样点数]；短于尺寸的轴在右侧补齐并记录结构有效性。须满足模型最小尺寸，完整patch损失会拒绝数据层补齐。
+Explicit two-axis stride; mutually exclusive with overlap.: patch在道轴/时间轴的步长，与size同单位。与overlap只能选一个；增大通常减少窗口和重叠，边界仍可能贴边形成重叠。
+Stride becomes max(1,round(size*(1-overlap))) per axis.: 两轴共同使用的重叠比例，无量纲；实际步长为max(1,round(size×(1-overlap)))。比例更高产生更多patch；不要同时填写stride。
+Aligned fields receiving time gain.: 施加时间增益的对齐波形字段；输入/目标需要一致域时一起列出。阶跃标签和观测mask不属于幅值信号，不应乘增益。
+Exponent of max(t,dt)**power, inherited from the reference.: 时间增益的幂指数，无量纲；公式max(t,dt)^power。与秒单位时间网格共同决定幅值，改变它会改变实验，不能仅作为显示调节。
+Explicit fallback when source time origin is absent.: 来源缺少时间起点时的显式补充值，单位秒。已有t0优先；使用增益前需有可信dt/t0，不用样点编号代替时间。
+Prediction input used for local percentile fitting.: 估计局部绝对值百分位的输入字段，不能用标签。当前按道集或真实patch计算，不支持任意全局百分位拟合。
+Aligned fields clipped with the input threshold.: 与输入共同使用同一个阈值裁剪的字段列表。裁剪不可逆，可能影响监督；它与仅调节PNG色阶不同。
+Fixed absolute threshold; exclusive with percentile.: 固定绝对幅值上限，单位为步骤执行时的幅值域；与percentile二选一。超过正/负阈值的数值被截断，不能完全恢复。
+Current input absolute percentile; per current gather or real patch.: 当前输入绝对值百分位，单位百分数；按该步骤所在的道集或真实patch估计。与threshold互斥，缺失观测的百分位处理须遵守现有支持边界。
+Explicit clean experimental source.: 用于构造噪声实验的明确干净参考字段；不默认寻找clean名称。该步骤不能进入外部predict，真实输入不应再加一次噪声。
+Constructed observed input field.: 加噪后产生的观测字段名称，例如input；不覆盖参考。它应与model_input和后续归一化state_source匹配。
+Reference noise formula.: 选择gaussian或poisson已实现噪声公式。分布改变是科学实验条件；poisson沿保留实现计算，不等于随意调用原始泊松计数模拟。
+Per-current-view variance SNR in dB.: 当前处理视图上按方差定义的信噪比，单位dB；值越低通常噪声越强。不能与最终原幅值SNR评价的能量公式混为同一数值。
+Omitted means fixed (legacy identity unchanged). per_epoch refreshes training noise only; validation/test remain fixed.: 省略时保持固定噪声身份；fixed每次相同，per_epoch只刷新训练轮次，验证/测试固定。全局统计仍按确认的第0轮训练输入拟合后冻结。
+Explicit source-identity RNG seed.: 与真实来源身份共同派生随机序列的非负种子；不是worker编号。更改它会改变观测退化，跨模型比较时应固定同一测试退化。
+Explicit reference field.: 目标构造的参考字段；copy使用它自身，residual将它从input相减。须先导入或映射，不能自动生成不存在的真值。
+Target field to construct.: 产生的监督字段名称，通常target；构造与导入原字段分工明确。外部无标签预测不执行该步骤。
+copy(source) or input-source in the current domain.: copy复制source；residual计算当前数值域的input-source。归一化前后构造的差值含义不同，须配套signal/direct_noise/residual逆处理。
+Observed input required for residual construction.: residual构造所需观测input字段；copy时不要填无作用参数。形状需与source一致，不自动对齐或重采样。
+Stored or mapped complete experimental reference field.: 整道集完整参考字段，通常clean或reference；用于模拟缺道。真实外部缺道预测不要求此字段，而直接消费已存在input和mask。
+Constructed incomplete waveform input.: 缺道后生成的波形字段；缺失整道填0，保持原轴顺序和形状。它不是删除道后变窄的数组。
+Constructed bool trace/time field; True means observed.: 生成的同形bool观测字段名，True/1为观测、False/0为缺失。真实零幅值也可能是观测；不要用input==0反推mask。
+Whole-gather trace removal rule.: 整道集缺道方式：random随机位置、uniform等间距保留、continuous连续缺失。必须在patchify前执行，且排除predict。
+Random/continuous fraction; half-up rounding then clamp to [1,n-1]; exclusive with missing_traces.: random/continuous的缺失比例；先四舍五入half-up成道数，再限制到[1,n-1]。与missing_traces二选一，不用于uniform。
+Exact random/continuous missing count; must be below each gather size.: random/continuous的精确缺失道数，必须小于每个道集道数。若有短道集会报错，不自动丢弃或补为同样宽度。
+Uniform mode keeps every kth trace; required only for uniform.: uniform每隔k道保留一条，例如2保留隔道采样；不是每隔k道删除一条。仅uniform需要，不与比例/缺失数量一起填。
+Uniform first retained trace, zero-based; omitted means 0; below stride and gather size.: uniform第一条保留道的零基索引；省略为0，须小于stride和道集道数。改变offset会改变测试观测位置。
+Fixed continuous start, zero-based; omit for a seeded random start.: continuous缺失段的零基起点；指定则固定，省略则按seed随机选。起点加缺失道数不能超过道集宽度。
+Required only for stochastic positions; stable source identity RNG.: 只对随机位置必填；固定uniform或显式连续start时禁止填写无作用seed。来源身份保证不依赖worker或遍历顺序。
+Default fixed mask; per_epoch refreshes stochastic training positions only; validation/test stay fixed.: fixed固定缺道身份；per_epoch仅刷新随机训练位置，验证/测试保持固定。固定位置不接受逐轮随机刷新。
+Input channels.: 网络输入通道个数，对应Tensor第二轴，不是道数。单波形通常1；使用channel_concat后须等于拼接字段的总通道数。
+Output channels.: 主输出通道数，需与监督目标和推理解释匹配。现有标量波形/初至主流程通常为1，不能只增大通道就自动输出多个物理量。
+First encoder width.: 第一层编码器的特征通道数，越大一般参数量、计算量和显存越大。改变它通常使已有权重形状不匹配；小值适合流程检查。
+Encoder/pooling depth.: 编码/池化层级数；更深需要足够大的patch并增加计算。它不是训练epoch，历史权重必须保持原层级和通道。
+Input channels; equals output for residual reconstruction.: 输入通道数；该残差重建网络要求与输出通道相等。通道来自字段组织，不是输入图像的道数。
+Output channels; equals input.: 输出通道数必须等于输入通道以进行残差重建；输出仍须匹配target。不能按分类类别数随意设置。
+Convolution depth.: 卷积层数；增加会改变网络容量、参数键和训练成本。已有权重严格加载要求保持相同结构。
+Hidden channel width.: 隐藏特征通道数；控制卷积宽度，增大会增加计算/显存。不是patch宽度，也不改变原始道数。
+Odd kernel preserving spatial shape.: 保持空间尺寸的奇数卷积核边长，单位网格点；偶数值被拒绝。更大核扩展局部感受范围并增加参数量。
+Input channels; must equal output channels.: 输入通道数，必须等于输出通道；FBResNet内部反馈需同形信号。不要把多个输入字段无声明地堆成通道。
+Output channels; must equal input channels.: 输出通道数，必须与输入一致以维持反馈更新。监督目标与模型输出形状仍需匹配。
+Number of residual backbone blocks.: 残差主干块数量；更多块通常计算更重，改变数量不兼容原权重结构。
+Backbone hidden width.: 残差主干隐藏特征宽度，单位通道；增大提高容量/成本。它不决定输入的道数或时间长度。
+Odd convolution kernel preserving shape.: 保持形状的奇数卷积核边长，单位网格点；原权重的核尺寸须保持。
+CNN edge depth around the residual blocks.: 主干残差块前后的边缘CNN层数；这里edge表示主干两端，不是对输入边缘裁剪。修改改变参数结构。
+Convex update weight on the current input.: 反馈凸组合中当前输入的权重，无量纲；范围见schema。它改变多次反馈的更新幅度，不是优化器学习率。
+Stopping energy relative to the initial residual energy, per sample.: 相对于每样本初始残差能量的停止门槛，无量纲。门槛会影响停止时机和计算次数，不是训练loss提前停止条件。
+Maximum core evaluations when feedback is enabled.: 开启反馈时核心网络最多执行次数，单位次；增大可能增加推理耗时。不是训练epoch或梯度累积次数。
+Enable feedback during evaluation.: 是否在evaluation模式启用反馈迭代；会改变网络推理行为，应作为实验条件记录。
+Also enable feedback during training; requires use_feedback.: 是否训练时也启用反馈；只有use_feedback开启才有意义。改变它会影响计算图和训练成本。
+Input waveform channels.: 输入波形通道数，与model_input产生的通道一致；单个道集仍有独立的道轴和时间轴。
+Output waveform channels.: 输出波形通道数；要匹配监督/恢复合同，不自动对应多个任务。
+Low-resolution convolution depth.: 低分辨率分支卷积深度，单位层；不是输入重采样倍率。改变后旧权重通常不兼容。
+Low-resolution hidden width.: 低分辨率卷积的特征宽度，单位通道；更宽通常更耗显存和计算。
+Constant model-side conditioning map in the input amplitude domain; not SNR in dB.: 输入幅值域中的常数噪声条件图数值，不是dB信噪比，也不会生成训练噪声。应与模型训练时的尺度和条件一致。
+Pixel-unshuffle/shuffle spatial factor.: Pixel-unshuffle/shuffle的空间倍率，作用于两轴；不是采样间隔。改变它会影响通道组织及尺寸约束。
+Replicate bottom/right edges to multiples of downscale, then crop; false requires divisible sizes.: 是否在底部/右侧复制边界到downscale整数倍后再裁回；关闭时输入轴必须可整除。它不改变保存的原道集布局。
+Input and output waveform channels.: SCRN输入和输出的波形通道数；两者共用同一参数，须匹配字段组织与监督目标。
+Five stage block counts; null means [1,1,1,1,1]. Zero-block stages are supported.: 五个stage的块数列表；null由构造器采用[1,1,1,1,1]，每项可为0。阶段数和顺序固定，不能误写为batch列表。
+Hidden width; must be a multiple of 64 when attention blocks are present.: 隐藏通道宽度；存在注意力块时须为64的倍数。增大会增加显存和计算；原权重需保持一致。
+Linearly scheduled training-only stochastic-depth probability.: 只在训练启用的随机深度最大概率，各层线性分配；范围见schema。推理关闭随机丢弃，不等于普通Dropout2d。
+Configured resolution deciding shifted-window use; <=8 disables shifts, not a resize operation.: 用于决定是否启用移位窗口的配置分辨率；不执行图像resize，小于等于8禁用移位。必须按实际模型约定选择，不能用它改HDF5尺寸。
+Output channels; DFB and Physics DNN require equality with input.: 输出通道数；DFB-CNN与Physics DNN要求等于输入。具体网络的输出含义由实验目标声明，不从网络名字推断。
+Hidden width; with blocks, at least the number of branches.: 隐藏通道宽度；存在多分支块时至少覆盖分支数。更大宽度通常增加参数量，不会自动增大patch。
+Multi-branch attention block count; zero bypasses branches.: 多分支注意力块数量，0表示绕过这些块；会改变结构和能力，不是训练步数。
+Null selects [3,5,7]; active blocks require a nonempty list of positive odd kernels.: 分支奇数卷积核列表；null采用[3,5,7]，有活跃块时须非空且都是正奇数。分支数与通道宽度约束关联。
+Gaussian filter sigma in pixels.: 高斯低通滤波sigma，单位离散网格点；越大平滑越强。不是秒或赫兹，不能按物理频率直接填写。
+Retained RT grid coefficient; does not consume physical dt/dx metadata.: 保留RT计算网格系数；实现不读取物理dt/dx，不能把它直接解释为已标定的米/秒速度。改变会改变分解行为。
+Positive bin count >=2 capped at input width; <=0 uses min(9999,width).: RT网格bin数；正数至少2且不超过输入宽度，非正数采用min(9999,width)。增大影响计算，不是道集数量。
+Low-frequency CNN odd kernel.: 低频CNN的奇数卷积核边长，单位网格点；与高频分支分别设置。
+Low-frequency CNN convolution depth.: 低频CNN卷积层数；增大改变容量、参数与计算，不改变低通滤波sigma。
+Low-frequency CNN hidden width.: 低频CNN隐藏特征通道数；增大通常更耗显存。不能代替输入通道设置。
+High-frequency CNN odd kernel.: 高频CNN奇数卷积核边长，单位网格点；保持原权重时须用原值。
+High-frequency CNN convolution depth.: 高频CNN卷积层数；独立于低频分支深度。更改后需要匹配的新权重。
+High-frequency CNN hidden width.: 高频CNN隐藏通道数；决定该分支容量/计算，与原始道数无关。
+Internal feature width.: Physics DNN内部特征通道数；更大通常增加显存与计算，且改变可训练权重形状。
+Residual modality block count.: 多模态残差块数量，0绕过这些块；它不是优化器步数。已有参数需按相同块数严格加载。
+Positive odd kernel when spatial blocks are active.: 空间分支激活时使用的正奇数卷积核边长，单位网格点。只对实际启用的空间模块施加约束。
+Enable spatial convolutions.: 是否启用空间卷积分支；关闭会改变网络结构与表达能力，需要对应训练/权重。
+Enable radial FFT gate and eagerly allocated per-bin weights.: 是否启用径向FFT门控及预先分配的频率权重；开启时输入基准尺寸决定参数布局，不是在推理时才临时创建参数。
+Retain the historical dim=-2 rFFT/scale/irFFT branch; not an analytic envelope.: 保留历史沿dim=-2执行rFFT/缩放/irFFT的分支；名称虽含Hilbert，也不是标准解析信号包络。不要据名称另加包络评价。
+Gate initialization; active frequency blocks require 0 < value <= 1.: 频域门中心的初始化系数，无量纲；活跃频域块要求0<值≤1。只是初始化，训练后权重来自checkpoint。
+Gate width initialization; active frequency blocks require 0 < value <= 1.: 频域门宽度的初始化系数，无量纲；活跃频域块要求0<值≤1。改变初始频率偏好，不代表输入信号的Hz带宽。
+Canonical H,W for frequency parameters; runtime sizes interpolate weights, not inputs.: 频率参数的基准[H,W]，对应道/时间离散网格；运行尺寸不同时插值权重，不resize输入。变更会影响参数形状和旧权重兼容。
+Direct prediction channels; meaning belongs to the experiment.: 直接预测的通道数；clean或noise含义由实验明确声明，模型名本身不决定。形状须匹配target。
+Training-only Dropout2d after convolutions 12 and 15; zero disables it.: 卷积12和15后的训练期Dropout2d概率；0禁用，推理不随机丢弃。改变会影响训练正则化，不改变测试退化。
+Factor-two upsampling followed by skip-size correction.: 二倍上采样方式，再校正到skip连接尺寸；可选值见schema。它是模型内部操作，不重采样原始HDF5。
+Activation after convolution 28.: 第28个卷积后的最终激活函数；改变可能限制幅值范围，例如非线性截断不适合所有有符号波形。权重实验需保持原选择。
+First encoder width; bottleneck width is 16 times this value.: 第一编码层宽度，瓶颈通道为其16倍；增大对参数/显存影响较大。小数据演示不能据此声称原模型效果。
+Convolution normalization; instance requires more than one bottleneck spatial element.: 卷积归一化类型；instance要求瓶颈有多于一个空间元素。与输入数据的max_abs/mean_std归一化不是同一环节。
+Activation after output head.: 输出头后的激活函数；identity保留有符号自由幅值，其他选项按schema支持。需与target数值域一致。
+Direct prediction channels.: 直接预测通道数，须匹配目标；不自动执行输入减输出。
+Number of pooling stages; spatial axes must be >= 2**depth.: 池化阶段数，每个空间轴至少为2**depth；不足时调整patch或网络层级。不能通过导入器随意改变数据含义来凑尺寸。
+Coordinate-attention channel reduction; reduced width is at least one.: 坐标注意力中的通道压缩比例，压缩后至少1通道；更大比例通常减小中间宽度。CAUNet这里是坐标注意力，不是SE模块。
+Positive odd convolution kernel.: 正奇数卷积核边长，单位网格点；越大感受范围越广、计算通常越多，旧权重需保持原尺寸。
+Stem and successive wavelet encoder widths.: 初始层及逐级小波编码器通道列表；列表长度决定层级。改变任一项会影响后续解码通道和权重形状。
+Null selects last encoder width; explicit value must equal that width for the retained decoder.: 瓶颈通道数；null选最后编码器宽度，显式值也必须与其相同以匹配保留的解码器，不能独立任意放大。
+Number of bottleneck residual blocks; zero bypasses them.: 瓶颈残差块数，0绕过；改变结构和计算量，与训练轮数无关。
+Residual hidden-channel reduction, floored at one channel.: 残差隐藏通道的压缩比例，结果至少1通道；增大通常减小隐藏宽度，不改变主波形尺寸。
+Fixed orthonormal Haar buffers.: 固定正交Haar小波类型；实现保留固定buffer，不能改成任意小波名称期待自动支持。
+Four subbands within each channel group.: 每个通道组中的四个小波子带顺序；必须与保留实现一致，否则权重含义和重建都变化。
+Final prediction activation.: 最终预测激活函数，作用于网络幅值输出；需配合目标范围，默认/可选值由schema给出。
+First stride-two convolution width.: 第一个stride=2卷积的输出通道宽度；它不等于整张输入图的通道，也不是空间缩放倍率。
+Number of stride-two downsampling stages, not a resize multiplier.: 步长2下采样的阶段数量；不是把输入直接缩放多少倍。增加需要更大输入，并与decoder_channels列表长度匹配。
+Residual body block count.: 残差主体块数；改变主体深度和参数，不能直接复用结构不匹配的旧权重。
+Null uses the full body width for query/key projections.: 注意力query/key投影通道数；null采用主体完整宽度。缩小可降低注意力计算，但改变参数结构。
+Attention-logit scaling.: 注意力logit缩放方式；影响softmax前的数值尺度和注意力分布。按schema选择，历史权重使用原设置。
+Decoder upsampling implementation.: 解码上采样实现方式；影响模型内部重建与参数，不能看作数据层插值方法的同义词。
+Internal convolution activation.: 内部卷积激活函数；控制非线性，不是最终输出恢复方式。允许值由schema限定。
+Internal normalization; instance has no affine or running state.: 内部归一化；instance分支没有affine参数或running状态。此参数与数据流水线的归一化独立。
+Bias in body convolutions; final and attention convolutions retain biases.: 主体卷积是否含bias；最终卷积和注意力卷积仍保留bias。改变会影响state_dict键，严格加载可能拒绝旧权重。
+Apply activation after residual addition.: 残差相加后是否再激活；改变前向数学，不能视为纯性能开关。
+Optional query chunking; does not alter parameters, but floating-point ordering may differ.: 可选query分块大小，单位query位置数；null不分块。可减小峰值显存且不改参数，但浮点计算顺序可能不同，复现需记录。
+Null halves body width each stage; explicit length must equal scaling_factor.: 解码各阶段通道数列表；null按主体宽度逐级减半，显式列表长度必须等于scaling_factor。要与skip及输出形状约束一致。
+First encoder width of both U-Nets.: CFunet粗重建与精修两个U-Net的第一层宽度；共享配置不表示共享同一组权重。增大提升计算/显存成本。
+Pooling stages; each axis must be >= 2**num_levels.: 池化层数，每轴至少2**num_levels；同时要满足所选上采样的偶数尺寸约束。它不是训练轮数。
+Coarse-to-refine upsampling; Fourier requires even spatial axes.: 粗重建到精修之间的上采样方式；Fourier模式需要偶数空间轴。网络内部上采样不改变最终原道集的索引含义。
+Both-axis enlargement and matching final convolution stride; Fourier requires >= 2.: 两轴放大倍数，同时用于最终卷积stride；Fourier要求至少2。改变会改变中间尺寸、计算和匹配关系。
+Center Fourier spectrum before symmetric zero padding.: 是否先将频谱中心移到中间再对称补零；影响Fourier上采样排列，历史实验需保持原设置。
+FFT/IFFT normalization in the upsampler.: 上采样器FFT/IFFT归一化约定；会影响幅值，必须与amplitude_correction配套。不是输入数据归一化范围。
+Apply retained FFT-dependent amplitude correction.: 是否/如何应用保留的FFT幅值修正，选项见schema。不能在模型外再凭感觉重复乘倍率。
+Output logit channels; independent of input channels.: 输出logits通道数，与输入通道独立；用于初至分割时通常单通道，推理需first_break解释而非波形反归一化。
+Number of convolution layers.: 卷积层总数；用于DnCNN-Seg时是logits网络的深度，不套用波形DnCNN输入减残差的含义。改变后需要匹配权重。
+Hidden convolution width.: 隐藏卷积特征通道数；增大容量与计算，不是输入道数。输入/输出通道仍由各自参数控制。
+Positive odd convolution kernel size.: 正奇数卷积核边长，单位网格点；保持空间形状。核尺寸改变会造成旧权重形状不匹配。
+Four encoder widths in order.: 按编码器顺序给出四级通道数；列表顺序和长度必须正确。更宽的深层特征通常显存和计算更多。
+Multiplier of accumulated snake offsets in raw pixel coordinates.: 蛇形卷积累计偏移的放大系数，单位作用于原始像素坐标；增大扩大可变采样范围，不等于物理米数。
+Bottom/right zero-padding multiple; output is cropped to input size.: 模型内部底部/右侧补零到该倍数，输出裁回原尺寸。它与数据patch补齐的结构无效区域不同，不能用来绕过loss完整标签检查。
+Stage-zero width; nonempty stages must divide evenly into their heads.: STUNet第0阶段特征宽度；每个非空stage宽度须能被其head数整除。增大改变权重和注意力成本。
+Internal nonoverlapping square patch projection size, unrelated to dataset windows.: 模型内部不重叠方形patch投影的边长，单位输入网格点；不是数据流水线patchify.size，二者不能混用。
+Swin blocks in four stages; zero blocks are supported.: 四个Swin阶段的block数量，0表示空阶段。列表长度固定，修改会改变结构；活跃阶段才需要对应注意力约束。
+Attention heads for each nonempty stage.: 各阶段注意力头数；非空阶段需要通道能整除头数。更多头并非简单保证更好效果，也不会自动扩大总通道。
+Attention window width; alternate blocks use half-window shifts.: 注意力窗口边长，单位特征图网格点；交替block使用半窗口移位。不是数据道集切块尺寸。
+MLP hidden-width multiplier; each active stage must have positive integer width.: MLP中间宽度相对stage宽度的倍率；每个活跃stage须产生正整数宽度。增大主要增加前馈层计算/参数。
+Include attention projection bias.: 注意力query/key/value投影是否带bias；改变参数结构，已有权重须匹配。
+MLP/projection dropout probability.: MLP/投影Dropout概率；仅训练随机丢弃，推理关闭。与注意力权重Dropout分别控制。
+Attention dropout probability.: 注意力权重Dropout概率；仅训练使用。不能当观测缺道比例，它不修改输入mask。
+Maximum linearly spaced stochastic-depth probability.: 各层线性递增的随机深度最大概率；训练正则化参数，推理不随机丢弃整条分支。
+Bottleneck residual convolution dilation sequence; empty disables these blocks.: 瓶颈残差卷积的膨胀率序列，单位离散采样间隔倍数；空列表关闭这些块。改变感受范围与结构。
+Encoder levels; returns depth+1 side outputs when enabled.: 编码层级数，启用深监督时产生depth+1个side输出。须与主/辅助输出适配器和损失依赖配合。
+Stage-zero convolution width.: 第0层卷积特征宽度，单位通道；控制后续层宽度，改变会影响已有权重兼容。
+Return a fused/sides mapping for deep supervision; false returns only fused logits.: true返回包含fused和sides的映射，需structured输出适配器；false仅返回主logits
+  Tensor。推理只保存选定主结果。
+? Mean absolute error over structural and label-valid elements; epoch aggregation uses the same population. No observed-mask filtering.
+: 仅支持有效元素mean：结构有效且标签有效的位置计算绝对误差，epoch按同一元素总体累计。不会只保留observed=1的点，sum/none不支持。
+AFM coefficient added to MSE; historical Enhanced recipe uses 0.001.: MSE之外的AFM频谱项系数，无量纲；增大强化频谱项。历史Enhanced配方使用0.001只是该实验选择，非所有数据的推荐最优值。
+Target spectral magnitude floor in the retained adaptive weights.: 自适应频谱权重中目标幅值的下限；单位为当前频谱幅值尺度。用于数值稳定，不是优化器eps；完整patch/标签边界仍适用。
+Learning rate.: 学习率，控制每次优化更新幅度。小值通常更新慢，大值可能不稳定；模型/损失改变时需要实验选择，不存在通用最优值。
+Adam momentum coefficients.: Adam一阶/二阶矩的两个衰减系数，按顺序填写；均为无量纲。改变影响优化状态与更新，不是训练/验证比例。
+Denominator epsilon.: 优化器分母中的数值稳定常数；应为正，不能用它替代loss中的稳定项或数据归一化epsilon。
+'Weight decay coefficient (Adam: coupled; AdamW: decoupled).': 权重衰减系数；Adam为耦合形式、AdamW为解耦形式，同数值也不代表完全同一算法。0关闭衰减。
+Enable AMSGrad variant.: 是否采用AMSGrad更新变体；影响优化器状态结构与训练轨迹，续训需与保存配置一致。
+Epoch interval.: 每隔多少个epoch调整学习率，单位轮；不是batch数。必须为正整数，调度发生在已有训练生命周期规定的位置。
+Multiplicative learning rate factor.: 每次阶梯调整时学习率乘上的因子，无量纲；小于1常用于衰减。允许范围以schema为准，调度参数随checkpoint保存。
+Explicit period in epochs.: 余弦调度的显式周期，单位epoch；应与训练计划相配。不是自动从epochs推断，续训不能随意重设状态。
+Minimum learning rate.: 余弦调度的最低学习率，与lr同量纲；它限制曲线下界，不是最小loss。
+Forward argument to batch field mapping.: 'forward参数名到batch字段名的字典，例如{x: input, mask: observed}。左侧必须是模型接受的参数，右侧必须由数据提供/构造。'
+Fields concatenated along the channel dimension.: 按列表顺序沿通道轴拼接的字段；空间尺寸必须一致。顺序改变会改变输入含义，模型in_channels须匹配拼接通道总数。
+Forward keyword argument.: 将拼接Tensor传给模型的关键字参数名，例如x；不是数据字段名。须与forward签名一致。
+Mapping output key selecting the primary prediction.: 从模型返回字典中选择主预测的键，例如final；原始返回必须含此键且对应Tensor。不会自动把其他键用于loss。
+Mapping key containing the primary prediction.: 原始模型返回字典中的主预测键；用于训练主项和独立推理。不能选择一个不适合恢复的辅助尺度输出。
+Auxiliary role to raw mapping key; only explicitly selected outputs are exposed.: '辅助角色到原始返回键的映射，例如{coarse: coarse}或{sides: sides}；只暴露显式选择的Tensor/序列，loss还需声明对应依赖。'
+Positive lower bound for the observed-count denominator.: 观测数量分母的正下限；该损失明确依赖observed字段，0观测/有效标签场景遵循原总体检查。不是输入归一化的epsilon。
+BCE valid-element mean coefficient; zero disables this term.: 有效元素平均BCE项系数，0关闭此项。至少BCE/Dice一项系数为正；目标须满足二值阶跃标签合同。
+Mean per-valid-sample Dice loss coefficient; at least one BCE/Dice coefficient must be positive.: 按有效样本计算Dice再取均值的系数；与BCE元素平均不是同一总体。改变权重会改变训练目标，不能将两项日志简单等权平均。
+Positive smoothing in each sample Dice numerator and denominator.: 每样本Dice分子/分母的正平滑常数；用于空/小总体数值稳定，与阈值取点无关。
+Optional positive-class BCE weight; denominator remains the valid-element count.: 可选正类BCE权重；只调整正样本贡献，分母仍是有效元素数。null为未加正类权重，不能据此改变到时评价分母。
+Coefficient for every side BCE/Dice loss; zero removes the side dependency.: 每个side BCE/Dice项的系数；0取消辅助依赖。正值需要sides输出，增加side个数会增加总辅助项而非自动均分。
+Coefficient of L1 added to negative global-patch SSIM.: 负的全patch SSIM之外L1项的系数；完美预测可接近-1，不是loss必须趋于0。不能换成1-SSIM后仍称原公式。
+Per-sample SSIM over all channels and spatial elements.: 按每个样本的所有通道/空间点计算SSIM；本组件仅支持已保留模式，不是局部滑窗SSIM。要求完整结构和标签。
+Constant in the luminance factor.: SSIM亮度因子的稳定常数，与当前网络幅值尺度相关；不同于局部SSIM的c1_factor。修改会改变损失数学。
+Constant in the covariance factor.: SSIM协方差因子的稳定常数，与当前网络域相关；必须与原配方含义一致，不是普通正则系数。
+Coefficient of 1-localSSIM; at least one loss weight must be positive.: 1-localSSIM项的系数；与Huber至少一项为正。局部窗口跨越patch空间，完整结构/标签要求不会因权重变小而取消。
+Coefficient of Huber.: Huber项系数；控制像素误差与局部结构项的相对贡献。与优化器weight_decay无关。
+Huber quadratic-to-linear transition.: Huber从平方误差转线性误差的阈值，单位为当前网络域幅值误差；较小值更早进入线性区。
+Odd Gaussian SSIM window; retained zero padding includes edge centers.: 局部SSIM高斯窗口的奇数边长，单位网格点；保留零padding并计入边缘中心。不是输入patch大小，不能自行改边缘总体。
+Gaussian window standard deviation.: SSIM高斯窗口的标准差，单位窗口网格点；影响局部统计平滑。它不是噪声分布sigma。
+Declared amplitude range for SSIM constants.: 用于SSIM稳定常数的声明幅值范围；须与网络域幅值含义相符，不会自动把数据缩放到此区间。
+C1 equals (factor * data_range)**2.: C1=(c1_factor×data_range)^2中的无量纲因子；与data_range共同决定亮度稳定常数。
+C2 equals (factor * data_range)**2.: C2=(c2_factor×data_range)^2中的无量纲因子；与data_range共同决定对比/结构稳定常数。
+FFT normalization; sum complex spectral differences within each sample, then batch mean.: 频域loss的FFT归一化约定；逐样本求复数频谱差模长之和，再按batch均值。首批支持值见schema，不是对频点再作像素均值。
+Fourier coefficient added to half the coarse/final squared-error sample sums.: Fourier项相对粗/最终平方误差项的系数；平方误差按每样本求和且两级各乘0.5。改变patch大小也会影响此原求和尺度。
+Field whose saved transform chain is inverted.: 选择要撤销的字段处理链，例如target；应与模型预测的网络域相符，不能只根据输出希望是clean就填clean。
+Residual reverses slopes only; signal/direct_noise also restore offsets.: residual只撤销线性斜率，signal/direct_noise还恢复仿射偏置；取决于目标是在何域构造，不由网络名字决定。
+Subtract restored noise from the original input.: 将恢复到原幅值的噪声从原始观测input中相减；直接预测clean时关闭。相减前必须已经正确逆处理。
+Merge first only when the inverse state is shared across patches.: patch_then_merge先逐patch逆处理再融合；merge_then_restore只在所有patch共享逆状态时允许。局部patch尺度不同不能先平均再用一个尺度还原。
+Probability overlap sum precision; float32 matches the retained first-break kernel.: 概率重叠累加使用的浮点精度；float32匹配保留初至核，float64可能有不同舍入。影响累加而不改变概率含义。
+Apply sigmoid only to logits, before overlap averaging.: 模型输出是logits还是probability；logits先sigmoid再进行重叠平均，probability不重复sigmoid。选错会改变阈值到时。
+First reconstructed probability >= this explicit threshold is the pick.: 在完整重建概率上寻找第一个大于等于阈值的样点，阈值必须显式声明。未达到时标无检出，不把它写成0号样点。
+Original-amplitude mapped reference; omission retains target without changing legacy identity.: 原幅值评价所用的运行角色，例如clean；省略保留target。噪声监督输出clean时要有独立clean参考，不能对noise标签评clean。
+Original-amplitude metrics with equal-gather aggregation.: 选择mse/mae/snr，均在原幅值有效位置计算并按道集等权汇总。非有限边界保留null与分类，并单列各指标有效道集数。
+Pick metrics; errors are conditional on a produced supervised pick.: 选择检出率、命中率和条件误差；误差仅统计成功检出的有真值道，漏检仍使命中失败。不能只看MAE而忽略coverage。
+Inclusive hit tolerances in samples; nonempty when hit_rate is selected.: 命中允许的样点误差列表，包含边界；例如1表示绝对误差≤1个样点。选hit_rate时须非空，单位不是毫秒。
+Experiment YAML, relative to the batch plan file.: 单次训练实验YAML的路径，相对批量清单所在目录；选择完整配置，不在批量器重新定义模型参数。
+Optional experiment.seed only; split and degradation seeds remain explicit in the experiment.: 可选覆盖experiment.seed，仅影响训练初始化/打乱；不改变split或退化种子。用于多seed训练而保持测试条件一致。
+External runtime.files binding or an earlier successful job artifact.: 选择runtime.files中的外部binding，或此前成功训练job的指定artifact；两个分支恰选一个，不同时填写。
+field:binding: 外部文件别名，必须在批量runtime.files中存在；填写可读名称而非SHA或未经声明的路径。
+field:job: 此前训练任务的id，必须已在清单中出现；不允许向后引用，也不自动寻找最近一次训练目录。
+field:artifact: 引用训练产物名称；权重使用checkpoint/last_checkpoint，测试清单使用split_manifest。不能用history或图片冒充权重。
+Selected profile.sources alias for all external test gathers.: 从所选profile.sources绑定选出外部测试来源别名；评价全部合格道集，不再次划分。与manifest恰选一个。
+Explicit existing observations or fixed test-stage synthesis.: 明确existing或synthetic测试准备方式；是否生成退化由此控制，不按文件名或任务名猜测。
+Selected profile.sources alias; all sources are predicted without splitting.: 外部预测来源的profile.sources别名；不再划分、不训练。无标签可运行，有模型mask依赖时仍须提供真实mask。
+Optional pinned historical recipe YAML, relative to the plan.: 可选固定历史复现YAML，相对批量清单目录；不指定则普通自有checkpoint推理。它限定材料/协议，不能用来任意改旧实验。
+Exact selected historical weight bytes; other artifacts need another translator.: 选定旧权重文件字节身份，固定协议内部自动补齐核验。普通用户提供checkpoint路径即可；换一份权重不能仅修改摘要绕过严格协议。
+Canonical JSON digest of the complete checkpoint-bound old config.: 旧权重嵌入完整科学配置的规范JSON身份，内部核对；不是旁边任意config.yaml的摘要，也不修改已训练参数。
+Original SEG45 source content identity recorded by import.: 导入记录中的原始SEG45文件内容身份，内部绑定；运行时仍传HDF5路径。重新导入可以有新UUID，但原材料必须匹配。
+Explicit clean waveform field in raw HDF5.: 原HDF5内的明确clean字段名，固定协议要求其真实含义为干净波形；不是任意训练角色别名。
+Complete fixed-block source population.: 完整固定道数分块来源的道集总数，单位集；用于检查材料完整，不能只提供测试片段并冒称全部来源。
+Trace/time shape; does not infer axes.: 每个道集[道数,时间样点数]；不会自动猜轴或转置，源形状必须匹配固定历史协议。
+Actual source metadata, never replaced by historical evaluation dt.: 源数据实际采样间隔，单位秒；保持导入元信息，不用旧评价dt覆盖真实采样。
+Historical frequency diagnostic dt only.: 只用于历史频率诊断的时间间隔，单位秒；与原文件实际dt分别记录，不能推广为普通数据默认采样。
+Shared splitter configuration, preserving sequential FFID groups.: 固定历史集合分配参数；保留FFID组的约定顺序/成员。通用split实现执行，不调用旧训练入口。
+Selected historical held-out group identity.: 历史测试组对应的真实FFID值；不是零基manifest单位索引，必须与选中道头一致。
+Required full historical test population.: 完整历史测试道集数；不能只跑几集后称全测试指标复现。选定范围由固定协议决定。
+Expected first zero-based gather index in the original source order.: 测试首个道集在原始来源顺序中的零基索引；配合测试数量检查成员位置，不是SEG-Y炮号。
+Shared registered architecture; state_dict loads strictly with unchanged keys.: 共享注册架构的固定构造块；state_dict原键严格加载。不能把形状不匹配的权重宽松加载后称复现。
+Historical clean-reference scale, explicitly separated from new input-only policy.: 历史以clean参考拟合的归一化规则；仅为重放旧实验保留，普通新实验仍使用输入拥有的统计状态。
+One reproducible ordered draw stream over the selected test population.: 测试总体上按原顺序抽取的固定随机噪声序列配置；改变seed、顺序或总体会改变噪声，不可混用旧基准。
+Shared patch grid geometry.: 历史patch尺寸及重叠网格；决定切片与融合覆盖，不能只读取同一权重却换网格声称完整复现。
+Historical reconstruction precision.: 历史重建累加dtype，通常float32；改变可能改变舍入和指标。不同于输入源保存dtype。
+Compare normalized reconstructed arrays, before restoring original amplitude.: 历史比较发生的归一化重建域；不是最终输出HDF5原幅值域。普通原幅值指标应单列，不直接混比。
+Historical scalar metrics in recorded order.: 按历史记录顺序选择的标量指标列表；名称由保留评价核支持，不自动接入普通evaluation组件。
+Explicit scalar metric parameters consumed by the retained kernels.: 历史标量指标的明确参数，例如PSNR峰值和SSIM范围/窗口；会影响数值比较，需保持协议绑定。
+Explicit energy/frequency diagnostic parameters consumed by retained kernels.: 能量/频带诊断参数，包含bin、平滑、带宽比例和稳定常数；详见历史参数字典与保留核，不能当普通训练loss参数。
+Readable original SEG-Y filenames, not runtime paths; omitted from canonical execution parameters.: 给人看的原始SEG-Y文件名，不是本机路径；解析后不改变规范执行参数。实际位置通过运行参数传入，无需手填摘要。
+Inference microbatch; original GPU run used 192. Recorded explicitly for CPU execution.: 该CPU旧复现配方的推理微批大小；原GPU实验用192。小批次可能改变舍入，记录CPU未通过项，不自动宣称历史一致。
+Display artifacts only; zero disables figures.: 历史复现额外图片数量；0关闭展示，不影响数值预测和历史指标。
+Inference batch across gathers; defaults to the pinned historical batch. Smaller batches can change GPU rounding.: 跨道集按原顺序组成的推理batch，默认是选定历史批次；缩小可能改变GPU舍入。修改后须按实际条件重新核对。
+Exact zero-based epoch in the pinned artifact.: 所选旧权重中的零基epoch编号；用于确认拿到正确材料，不是计划追加训练轮数。
+Stream patches in test order across gather boundaries.: 按测试顺序跨道集连续组成patch batch；不能在每个道集边界重置小批量而仍声称同一数值执行条件。
+Pinned historical checkpoint sha256.: 固定历史权重字节摘要，内部自动补齐；用户填实际权重路径。不同权重需要另立明确复现范围。
+Pinned historical embedded config sha256.: 固定旧权重嵌入配置摘要，内部检查；不由旁边文件名推断参数，不要求日常用户手填。
+Pinned historical source hashes.: 每个配对原文件的内容身份，内部绑定input/target等角色；仅文件名相同不代表数据相同。
+Pinned historical checkpoint epoch.: 选定旧权重训练epoch，单位零基轮次；只用于材料核验，复现本身不重新训练。
+Pinned historical model.: 固定历史模型注册块及结构；共享新实现严格加载旧权重，结构参数不可任意替换。
+Pinned historical preparation.: 历史输入准备方式，如已有配对或旧patch标签转换；固定协议执行，不进入普通新实验的默认预处理。
+Pinned historical source fields.: 历史源角色到HDF5字段的映射，例如input与clean/noise；真实字段含义必须匹配，不自动从文件名猜配对。
+Pinned historical source gathers.: 历史完整来源道集数，单位集；检查选定材料是否完整，不是推理batch_size。
+Pinned historical gather shape.: 历史单道集形状[道,时间样点]，必须与实际源一致；不允许自动裁剪来凑形状。
+Pinned historical source dt seconds.: 实际来源dt，单位秒；原元信息保持，不随旧评价参数重写。
+Pinned historical legacy evaluation dt.: 历史评价核使用的dt，单位秒；可能与实际源dt不同，只适用于已限定旧协议。
+Pinned historical split.: 固定训练/验证/测试成员或分配规则；重推理只消费选定test，不执行训练。
+Pinned historical test gathers.: 固定历史测试道集数；指标验收要求完整该总体，不能忽略难例或无效集。
+Pinned historical test start gather.: 历史测试首个道集的零基源顺序位置；与真实FFID值分别核验。
+Pinned historical normalization.: 历史输入/参考的归一化规则及拟合范围；可能使用全源统计，仅用于复现，不作为新训练防泄漏规则。
+Pinned historical patch.: 历史patch网格配置；影响重建及指标位置，须与冻结参考保持一致。
+Pinned historical accumulator dtype.: 历史patch融合的浮点累加类型；改变会改变舍入，需显式记录新的数值条件。
+Pinned historical batch population.: 历史batch所覆盖的patch序列总体；区分跨道集连续与逐集重置，不能仅看batch_size相同。
+Pinned historical prediction kind.: 固定预测语义，例如直接预测clean；控制是否需要噪声相减，不由网络名称自动决定。
+Pinned historical metric reconstruct inputs.: 是否同样对input/reference进行patch重建后再评价；它定义历史指标所在位置，不可省略来近似。
+Pinned historical metric protocol.: 历史评价协议标识，如blending_b1或legacy_patch_batch_weighted_v1；用于区分指标公式/归约，不是普通任务白名单。
+Pinned historical metric domain.: 历史评价数值域；与HDF5最终输出域可能不同。汇总时必须保持协议身份，避免与原幅值结果直接比较。
+Pinned historical snr min signal energy.: B1 SNR有效参考能量的下限，单位是归一化域信号功率；低于阈值的道集按旧规则排除并计数，不能当作零分。
+Pinned historical receiver coordinates sha256.: 原接收点坐标顺序的内部摘要，用于固定共接收点组织身份；用户不手填，也不以此替代物理坐标说明。
+Pinned historical source ffid range.: 固定源FFID的范围，用来核对共接收点块内炮身份；不是按此范围重新执行随机划分。
+Pinned historical frozen hashes.: 冻结summary/逐集CSV基准文件的内部字节身份；比较器核对材料，不是推理模型输入。普通使用不需要这项。
+Pinned historical batch size.: 旧实验记录的跨集推理batch数量；固定协议可限制为常量。减小显存占用可能改变舍入，不能悄悄修改并宣称原验收。
+Pinned historical metrics.: 固定历史标量指标集合；普通新评价只支持其自身注册指标，不从历史列表自动扩展。
+Pinned historical metric params.: 固定历史标量指标计算参数，例如峰值和SSIM常数；影响科学数值，不是只影响图表格式。
+Pinned historical binned params.: 固定历史能量/频带分箱参数；包含频率域规则，与实际采样和旧评价dt分别记录。
+Readable original filenames; runtime supplies paths.: 可读的原始文件名列表，实际路径仍由运行时提供；文件名只帮助选材料，不能用重命名替代内容一致性。
+Explicit shared input adapter preserving the historical forward argument.: 历史模型forward参数的显式共享输入适配器，例如SCRN的参数名；不重写旧权重键，也不复制推理循环。
+Exact epoch in the retained artifact.: 选定权重保留的训练epoch，零基；用于区分不同训练轮次的正式材料。
+Existing paired observations, with explicit historical loaded-source normalization.: 读取已有input/noise配对，按旧全加载来源统计归一化；不重新合成噪声，也不把旧全源统计规则带入普通训练。
+Exact SEG-Y byte identities for every required paired field.: 每个必需配对SEG-Y字段的精确字节身份；检查对应原文件，内部自动完成，用户给出实际路径。
+Input/noise role to stored field mapping.: input/noise角色到已保存字段的映射；两者需同道序/时间网格，clean参考按已定义协议恢复。
+Historical input maximum over all source members, verified against the pinned value.: 历史所有来源成员上的input最大幅值统计，并与固定值核对；包括全源的旧做法仅限历史，不等于新库train-only拟合。
+Historical patches ordered across gather boundaries.: 跨测试道集边界按原顺序排列的patch总体；batch切分需保持该顺序，不能按worker完成顺序评价。
+Frozen corrected clean-domain evaluation JSON; comparison checks this digest.: 选定历史clean域评价JSON的内部摘要；用于比较器确认冻结记录，没有这个记录不能凭运行成功声称复现。
+? Readable original SEG-Y filenames; not filesystem paths. Validated aliases resolve to the pinned source hashes without changing execution
+  identity.
+: 可读SEG-Y原名，用于选择绑定的源；不填本机路径，别名校验不会改变规范协议身份。
+Fixed retained cross-gather batch; changing it requires a distinct numerical protocol.: 固定跨集batch；若改变，需要不同数值协议并重新核验，不自动沿用历史通过状态。
+Exact epoch in the retained checkpoint.: 原checkpoint中保存的精确epoch，零基；与训练总轮数或文件夹名称无关。
+Existing paired observations with historical loaded-source normalization.: 已有配对观测与旧全源归一化准备；多次波首批为普通监督预测噪声，不是GAN交替训练。
+Internal exact identities of the paired SEG-Y files.: 配对SEG-Y材料的内部内容摘要，用户不手填；实际导入来源须与所选旧权重/基准对应。
+Explicit input/noise roles mapped to stored fields.: 显式映射input/noise字段；不依据target这个名字判断它是干净信号，必须保留noise含义。
+Pinned full-source float32 input statistics, recomputed before prediction.: 历史全源float32输入统计，在预测前重算核对固定值；普通新实验仍从训练成员拟合冻结状态。
+Ordered patches across test gather boundaries.: 跨测试道集边界连续排列patch；用于重放旧batch顺序，不能随意每炮重新开始组batch。
+Internal identity of the selected 256x512 frozen result JSON.: 所选256×512历史评价JSON的内部身份；不同patch128×256记录不是同一个基准。
+Ordered FFIDs for all selected test gathers.: 所有选定测试道集的有序FFID列表；值是实际道头身份，不是零基样本序号。
+Binned metrics consume the original gather axis; scalar metrics remain pooled.: 能量/频带指标按原道集轴计算，标量指标仍pooled；两个聚合总体不能互换或全部改成道集等权。
+Undo only the scale after subtracting two fully affine-normalized signals.: 两个完整仿射归一化信号相减后，只逆缩放不再补偏置；若重复加均值会错误。按旧clean恢复数学执行。
+Historical input and noise each use the full shared affine transform.: 历史input/noise各自使用同一完整仿射变换的保留规则；不能把它静默替换成普通差值残差的斜率规则。
+Exact experiment identity in the frozen result.: 冻结评价记录中的精确实验标识；用于关联材料，不从字符串推断新的训练参数。
+Exact level tag in the frozen result.: 冻结记录中的条件level标签；它是历史条件身份，不能擅自改为另一级噪声并沿用基准。
+Null uses fixed peak/range; otherwise quantile(abs(clean)) and twice that value.: null使用固定峰值/范围；非null按abs(clean)分位数确定峰值，SSIM范围为其两倍。仅历史评价使用，不参与训练输入统计。
+Readable source filenames, not runtime paths; omitted from canonical execution identity.: 原始配对文件的可读名称，不是本机路径；解析后不进入规范执行身份，材料内容仍按内部绑定核对。
+1792 ordered test patches and 56 logged batches uniquely imply batch size 32.: 由1792测试patch与56批日志核对得到的固定batch32；是该旧实验的条件，不是通用建议批量。
+Exact best epoch stored in the selected original checkpoint.: 所选原权重的best epoch，零基；旁边配置轮数不覆盖权重自身记录。
+Internal identity of the full scientific summary and historical timing record.: 完整冻结科学summary及历史运行记录文件的内部身份；不是模型效果阈值，用户无需填写。
+Internal identity of all frozen per-gather metric rows.: 冻结逐道集指标CSV文件的内部身份；比较按保留舍入预算进行，不能调容差掩盖错误材料。
+All gathers from the independent external clean source; no training split.: 使用独立外部clean源的全部道集，不应用训练划分。旧插值测试的独立源不能替换为训练源的test子集。
+Ordered source FFIDs, each spanning gathers_per_ffid fixed-block gathers.: 原始来源的有序FFID块列表，每块含固定数量道集；核对文件顺序及完整性，不自动重排。
+Number of fixed 201-trace gathers within each physical FFID block.: 每个物理FFID块包含多少个固定201道道集；这里是道集数，不是每个道集的道数。
+Retained float32 gain uses historical declared dt, separate from measured source sampling.: 旧float32时间增益，使用历史声明dt；与真实源采样分别记录。普通新处理应使用可信时间元信息，不照抄旧dt。
+Uniform observed traces at offsets 0,2,...; seed is recorded but no random draws are needed.: 旧均匀观测位置0、2……；seed记录但此固定模式不抽随机数。不同于普通组件拒绝无作用seed的公开参数约束。
+Shared per-patch max_abs fitted on masked input, never the target.: 逐patch从缺道input拟合max_abs并共享尺度，不从target取统计；后续须逐patch逆处理再融合。
+Shared pipeline field used to restore each patch before overlap fusion.: 指定每patch逆处理所用状态字段，融合前恢复；这与评价阶段另做全参考归一化是两个步骤。
+Historical cross-gather ordered patches.: 历史patch跨道集按固定顺序连续排列，影响旧batch及浮点舍入条件。
+Evaluation-only global scale fitted from all complete gained reference gathers.: 仅评价阶段从全部完整增益参考拟合的全局尺度；不用于普通新训练输入，不得借此声称训练无参考泄漏。
+Retained replace_observed=true means network predictions at observed and missing positions.: 保留旧replace_observed=true的实际行为：观测和缺失位置均用网络预测，不回填真实观测。按代码实际含义解释，不按名称猜测。
+Full per-gather scalar metrics; no missing-only mask.: 整道集所有位置的标量评价；不是只评价缺失道，也不是只评价observed=1位置。
+Readable original filename, omitted from canonical execution identity.: 可读独立源文件名，解析后不进入规范执行身份；运行时提供实际路径，内容必须匹配固定材料。
+Exact --batch-size 64 recorded in the selected historical job command.: 所选旧命令明确记录的batch64；历史验收依赖该执行条件，不自动适用于其他模型或数据。
+Legacy per-patch observed mask from normalized first-channel trace maximum > threshold, broadcast over time.: 旧CFunet在归一化patch首通道按整道最大绝对值超过阈值派生mask并沿时间广播；仅历史复现使用。普通新实验必须提供真实观测mask。
+Explicit mapping of waveform and observed mask to forward arguments.: 显式将波形和观测mask送入forward参数；缺少mask不能根据0幅值自动补猜。
+Select final reconstruction from explicit structured model output.: 从结构化模型输出中选择final重建；粗结果用于旧模型内部/训练监督，不作为最终预测保存。
+Pinned historical frozen summary sha256.: 冻结初至summary的内部字节身份；对照13指标和身份字段，不要求用户复制SHA进配置。
+Pinned historical source traces.: Halfmile源的总道数，单位道；用于核对完整材料，与分段后道集数量不同。
+Pinned historical source samples.: 每道时间采样点数；用于标签/输入形状核验，不是采样率或dt。
+Pinned historical test gather ids.: 历史测试接收线段的有序道集ID列表；保留整炮划分后的段成员，不自行重新随机分段。
+Pinned historical test patches.: 固定历史测试patch数量；与旧批次及加权归约一起核验，不能只采样少数patch声称完整初至复现。
+Pinned historical clip percentile.: 旧输入绝对值裁剪百分位，单位百分数；属于数据处理而非显示色阶。会影响归一化后网络输入。
+Pinned historical threshold.: 旧初至概率到时阈值，显式固定；改变会影响检出/命中/误差，须另立实验身份。
+Readable original filenames, not runtime paths or scientific overrides.: 可读原始输入/标签文件名；不是本机路径，也不是科学参数覆盖开关。来源路径运行时指定。
+Pinned historical model output.: 固定主/辅助输出选择，例如HUNet的fused与sides；用于保留旧test loss含义，概率指标仍基于主输出。
+Pinned historical legacy side weight.: 旧HUNet每个side损失的系数；不先转Python数再求和，保留原Tensor累加顺序。比较时不能把含side的test loss与无side直接混组。
+Initial trainable scalar gain.: 可学习标量增益的初始值；示例模型输出gain×x+bias，训练会更新它，单位随输入输出幅值定义。
+Initial trainable scalar bias.: 可学习标量偏置的初始值，单位与模型域幅值一致；不是逆归一化状态，随模型权重严格保存/加载。
+Positive multiplier for both objective and epoch log.: 正的无量纲系数，同时乘反向传播objective和整轮LossTerm权重，避免优化目标和日志不一致。
+Fixed positive reversible amplitude factor.: 固定正幅值倍数；作用于结构有效位置，状态按步骤id保存，逆处理除同一倍数。示例不拟合数据统计。
+Waveform roles sharing the same factor.: 需要同步缩放的波形角色，限定input/target；训练/test缺字段报错，predict允许缺target，不对mask/标签离散值缩放。
+Existing original-amplitude reference role.: 已存在的原幅值参考角色，示例复用waveform的MSE评价与有效性规则；无参考时保留not_applicable，不构造假标签。
+
+Optional four-panel waveform comparison including prediction minus reference; unlabeled prediction keeps two panels.: 选择residual时显示输入、预测、clean参考及预测减参考残差；无标签仍显示两图。省略保持原standard图式，不影响数值输出。
+field:training_monitor: 可选训练监控块；省略不执行。普通监督和单变量DDPM支持，Pix2Pix及双变量面波DDPM不接受该块。子参数定义如下。
+Completed-epoch interval for a validation waveform sample figure; zero disables.: 每完成多少轮输出一张随机验证patch四联图；0关闭。随机选择由独立seed控制。
+Refresh training curves every N epochs and at completion; zero disables.: 每完成多少轮刷新loss及已有指标曲线，末轮也刷新；0关闭。loss在网络域，指标在原幅值域，分图展示。
+Reconstruct training and validation gathers for original-amplitude monitoring every N epochs; zero disables.: 每完成多少轮额外推理训练/验证道集，逆处理并拼接后评价；0关闭。使用当前epoch末模型，增加计算量，不影响best选择。
+Independent monitoring sample and sampling seed; training RNG is restored afterward.: 独立监控种子，按seed+零基epoch选择样本并控制DDPM采样；结束恢复训练Torch随机状态，不推进训练随机流。
+Optional explicit per-split monitoring gather cap; null covers all split gathers.: 每个split最多监控多少道集，按清单顺序取前N集；null覆盖全部。限制及实际source_key写入history，不能把小样本监控当全量评价。
+Save every N completed epochs and the final epoch; omission preserves every-epoch snapshots. Best updates immediately.: 每完成N轮及末轮保存epoch文件；best每次验证变好立即保存。省略沿用每轮保存；文件epoch索引从0开始。普通续训需保留同名.best.pt伴随文件。
+Independent original-amplitude reference field.: 独立原幅值参考字段，默认clean。须与输出物理意义相同；无匹配真值只预测、不造指标。
+Original-amplitude observation for before/after diagnostics.: 用于处理前评价的原幅值观测字段，默认input；与预测共用clean分区及PSNR峰值。缺字段时不产生input/delta结果。
+Original-amplitude scalar metrics; PSNR uses the valid reference maximum absolute amplitude.: 选择原幅值MSE、MAE、SNR、PSNR；PSNR峰值为当前道集有效clean的max_abs，非固定1。未再次按clean归一化。
+Reference energy rank-percentile intervals; empty disables energy diagnostics.: clean非零点按平滑能量稳定排序后按排名分百分位区间；默认5–20、20–40、40–70、70–100，每区输出SNR和NE。空数组关闭，各区间需唯一且下限小于上限。
+Gaussian sigma in samples for the reference energy map.: clean平方的高斯平滑标准差，单位样点，随后开方用于排序；0不平滑。需SciPy。
+Enable reference-derived frequency diagnostics using source dt_seconds.: 启用各clean道集确定的频带SNR、NE及参考能量占比；Hz从该集真实dt_seconds计算。缺采样信息报错，可明确关闭该项。
+Effective-band threshold relative to peak mean reference spectral power.: 在clean沿时间FFT的道间平均功率谱上，以峰值乘此阈值确定有效频率上下限；不足两个频点时沿用原算法的全频率范围。
+Positive frequency band width fractions summing to one.: 有效频率范围按这些正比例连续切分，总和须为1；与frequency_names长度相同。不同道集可有不同Hz范围，逐集记录。
+Unique names aligned with the frequency width fractions.: 每个频带的唯一名称，与宽度比例一一对应；用于fb_fre_指标列名。只允许小写字母开头及小写字母、数字、下划线。
+Retained band NE and frequency-energy denominator stabilization; scalar SNR/PSNR keep exact zero-error limits.: 分带NE及频带SNR/能量占比分母稳定项，沿用旧公式；原幅值MSE/MAE和整体SNR/PSNR不加该项。非有限结果存null并标明nan/正负无穷。
+
+"Validate every N completed epochs and at the final epoch; omission preserves every-epoch validation. Only validated epochs can update best.": "每完成N轮及末轮执行验证，省略时仍每轮验证；只有实际验证的轮次可更新best。"
+"Exact batch size recorded in the selected historical job command.": "固定历史执行命令中实际使用的推理batch，不能用训练batch替代。"
+"Pinned complete external reference scale applied before masking; restored before inverse gain. Historical replay only.": "仅历史对照使用：按固定完整外部参考尺度先归一化再缺道；输出先乘回尺度再撤销时间增益。"
+Existing first_break_step_mask supervision field; never a model input.: 已有或已映射的初至二值阶跃标签字段，如target。只更新其损失有效性；不能指向模型输入。完整道全零才排除，初至前全零patch仍参与；只能在train/validation且patchify之前使用。

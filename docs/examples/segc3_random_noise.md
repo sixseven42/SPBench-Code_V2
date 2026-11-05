@@ -312,6 +312,40 @@ trainer:
 | `resolved_config.yaml` | 本次实际解析后的配置，包括补齐的默认参数 |
 | `run.log` | 运行日志 |
 
+### 可选：完整验证道集与局部放大图
+
+**本实验的选择：** 固定 1 个验证道集用于跨轮比较，再随机选 1 个验证道集和其中 4 个局部窗，观察其他位置。比较含噪输入与恢复信号，观察残差中是否仍有连贯的有效信号。
+
+**输入：** 上面的 `results/segc3-unet-50/train`、其中的权重和划分清单、原 HDF5。只读取 validation，保留原预处理与逆处理，不再划分数据。
+
+本例每 1 轮保存权重，因此可以直接使用默认每 10 轮及末轮的展示设置。本页仍是原来的 50 轮实验，展示节点为第 10、20、30、40、50 轮。
+
+复制公用运行模板：
+
+```bash
+cp configs/runtime/visualize-runtime.yaml configs/runtime/segc3-unet-50-visualize.local.yaml
+```
+
+在副本中将以下路径改为本例，其他资源参数及其作用见[可视化手册](../visualization.md#输入训练目录和两份配置)：
+
+```yaml
+train_dir: results/segc3-unet-50/train      # 已有训练目录
+output_dir: results/segc3-unet-50/gallery  # 独立的新图集目录
+checkpoint: null                  # 扫描周期权重；单独看 best 时填其路径
+sources: null                     # 读取原 HDF5；搬家时填原文件的新路径数组
+device: cpu                       # 与训练独立的出图进程
+```
+
+补齐现有权重的图像：
+
+```bash
+seismic-visualize configs/visualization/validation.yaml --runtime configs/runtime/segc3-unet-50-visualize.local.yaml
+```
+
+训练期间可在另一终端给同一命令加 `--watch`，持续跟随新保存权重。未保存轮次会在状态中列明；不通过重新训练补造。原有监控图和曲线继续保留。
+
+**输出与阅读：** 打开 `results/segc3-unet-50/gallery/README.md`，每轮通常有两张整集图和四张局部图；`selection.json` 记录成员与裁剪位置，`predictions.h5` 保留完整结果。波形四联图依次为输入、预测、参考、预测−参考，均使用恢复后的原幅值。这些成员的指标仅用于观察，完整测试仍执行下一节命令。参数、重试和失败处理见[图集手册](../visualization.md)。
+
 ## 5. 测试、反归一化与评价
 
 **本实验的选择：用验证损失最低的权重，评价留出的整炮测试数据，并在原幅值上计算指标。** 验证集负责选模型，测试集负责评价；恢复原幅值后，误差对应实际波形尺度。MSE 反映平方误差，MAE 反映绝对误差，SNR 反映信号与误差能量的关系，本组实验使用这三项指标。

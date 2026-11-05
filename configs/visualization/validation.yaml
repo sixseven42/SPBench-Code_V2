@@ -1,0 +1,18 @@
+# 展示设置：只改变图集，不改变训练和模型参数。
+format: seismic-next-visualization
+schema_version: 1
+checkpoints:
+  interval: 10                  # 读取每 10 个完成轮次的周期权重，不负责保存权重
+  include_final: true            # 末轮不足间隔时也出图，前提是有该轮权重
+sampling:
+  name: fixed_random
+  params:
+    fixed_gathers: 1             # 固定验证道集数，用于跨轮对比
+    random_gathers: 1            # 每轮重新抽取，排除固定成员；不同轮次可以重复
+    patches_per_random_gather: 4 # 每个随机道集的局部放大窗数
+    patch_size: [128, 256]       # [道数, 时间样点]，只控制展示，不改训练 patch
+    seed: 42                    # 独立选样种子；相同验证成员/种子/轮次跨网络一致
+display:
+  name: comparison
+  params:
+    percentile: 99.0            # 波形显示色阶；不改变数值，概率色阶固定 [0,1]

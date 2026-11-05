@@ -295,6 +295,44 @@ outputs:
       max_gathers: null                 # null 表示监控全部训练和验证道集
 ```
 
+### 可选：完整验证道集与局部放大图
+
+**本实验的选择：** 固定 1 个验证道集用于跨轮比较，再随机选 1 个验证道集和其中 4 个局部窗，观察其他位置。同时观察面波是否减弱、反射信号是否被误减；prediction 是从输入中减去预测面波后的结果。
+
+**输入：** 上面的 `results/segc3-ground-roll-dncnn/train`、其中的权重和划分清单、原 HDF5。只读取 validation，保留原预处理与逆处理，不再划分数据。
+
+本配置每 20 轮才保存周期权重，所以本例先复制展示模板，将其中的 `checkpoints.interval` 改为 **20**；其余展示参数保持默认。这只改变读哪些已有权重。若新实验希望每 10 轮出图，须在训练前将实验副本的 `trainer.params.checkpoint_interval` 改为 10，已有结果不补造缺失轮次。
+
+```bash
+cp configs/visualization/validation.yaml configs/runtime/segc3-ground-roll-dncnn-visualization.local.yaml
+```
+
+复制公用运行模板：
+
+```bash
+cp configs/runtime/visualize-runtime.yaml configs/runtime/segc3-ground-roll-dncnn-visualize.local.yaml
+```
+
+在副本中将以下路径改为本例，其他资源参数及其作用见[可视化手册](../visualization.md#输入训练目录和两份配置)：
+
+```yaml
+train_dir: results/segc3-ground-roll-dncnn/train      # 已有训练目录
+output_dir: results/segc3-ground-roll-dncnn/gallery  # 独立的新图集目录
+checkpoint: null                  # 扫描周期权重；单独看 best 时填其路径
+sources: null                     # 读取原 HDF5；搬家时填原文件的新路径数组
+device: cpu                       # 与训练独立的出图进程
+```
+
+补齐现有权重的图像：
+
+```bash
+seismic-visualize configs/runtime/segc3-ground-roll-dncnn-visualization.local.yaml --runtime configs/runtime/segc3-ground-roll-dncnn-visualize.local.yaml
+```
+
+训练期间可在另一终端给同一命令加 `--watch`，持续跟随新保存权重。未保存轮次会在状态中列明；不通过重新训练补造。原有监控图和曲线继续保留。
+
+**输出与阅读：** 打开 `results/segc3-ground-roll-dncnn/gallery/README.md`，每轮通常有两张整集图和四张局部图；`selection.json` 记录成员与裁剪位置，`predictions.h5` 保留完整结果。波形四联图依次为输入、预测、参考、预测−参考，均使用恢复后的原幅值。这些成员的指标仅用于观察，完整测试仍执行下一节命令。参数、重试和失败处理见[图集手册](../visualization.md)。
+
 ## 5. 测试、恢复与评价
 
 **本实验的选择：** 使用验证最优 `best.pt`，对原来留出的 201 个完整测试道集，共 2412 个 patch 测试。

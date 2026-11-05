@@ -9,7 +9,7 @@
 | 公共调用 | [API](../../src/seismic/README.md)、[CLI](../../scripts/README.md) |
 | 数据 | [导入](../../src/seismic/data/importers/README.md)、[存储](../../src/seismic/data/storage/README.md)、[筛选](../../src/seismic/data/selection/README.md)、[划分](../../src/seismic/data/split/README.md)、[批次](../../src/seismic/data/loading/README.md) |
 | 实验组件 | [处理](../../src/seismic/processing/README.md)、[网络](../../src/seismic/models/README.md)、[训练](../../src/seismic/training/README.md) |
-| 结果 | [推理](../../src/seismic/inference/README.md)、[评价](../../src/seismic/evaluation/README.md)、[输出](../../src/seismic/outputs/README.md) |
+| 结果 | [推理](../../src/seismic/inference/README.md)、[评价](../../src/seismic/evaluation/README.md)、[输出](../../src/seismic/outputs/README.md)、[验证图集](../../src/seismic/visualization/README.md) |
 | 配置与编排 | [配置](../../src/seismic/config/README.md)、[底座](../../src/seismic/core/README.md)、[历史兼容](../../src/seismic/compat/README.md)、[批量与汇总](../../src/seismic/experiments/README.md) |
 | 扩展与验证 | [特殊方法](../../src/seismic_special/README.md)、[测试](../../tests/README.md) |
 
@@ -27,3 +27,5 @@ python -m pytest -q tests/test_guides.py tests/test_docs.py
 
 
 教程主线按数据读取、筛选划分、样本构造、预处理、模型训练、推理恢复、评价输出七步组织。各章引用所属schema参数明细，不手写第二套类型/默认规则；六任务实例保留完整操作，小型示例与开发材料列在首页末尾的补充资料。更新正文片段时需核对真实配置并验证所示命令/接口，导航调整同时检查既有锚点消费者。
+
+独立可视化 schema 的两处参数表由 `python scripts/generate_visualization_reference.py` 生成，`--check` 只读校验；中文说明在该生成脚本的 NOTES 中，类型、默认和约束仍唯一来自 `seismic.visualization.schema`。修改图集参数时还需运行 `tests/workflow/test_visualization.py`。

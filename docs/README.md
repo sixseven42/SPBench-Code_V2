@@ -55,6 +55,8 @@ flowchart LR
 
 实验配置、导入配置与 runtime 的分工见[配置说明](configuration.md)；公用路径及设备模板在 [configs/runtime](../configs/runtime/README.md)，完整公共字段见[配置与资源明细](reference/configuration.md)。各步骤直接链接自己的参数明细，无需另选一套组件目录。
 
+训练中的完整验证道集与局部放大图见[验证图集](visualization.md)，参数与命令也由训练、结果章节链接。
+
 ## 补充资料
 
 - 小型示例：[CPU U-Net 随机噪声](examples/random_noise.md)、[配对数据](quickstart.md)、[六任务小型示例与含义对照](tasks.md)。

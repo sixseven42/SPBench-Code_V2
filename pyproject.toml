@@ -32,6 +32,7 @@ seismic-predict = "seismic.cli:predict_main"
 seismic-test = "seismic.cli:test_main"
 seismic-batch = "seismic.cli:batch_main"
 seismic-collect = "seismic.cli:collect_main"
+seismic-visualize = "seismic.visualization.cli:main"
 
 [tool.ruff]
 line-length = 100

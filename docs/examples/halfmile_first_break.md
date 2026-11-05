@@ -291,6 +291,40 @@ outputs:
     max_figures: 5                      # 最多生成多少张测试或预测道集图
 ```
 
+### 可选：完整验证道集与局部放大图
+
+**本实验的选择：** 固定 1 个验证道集用于跨轮比较，再随机选 1 个验证道集和其中 4 个局部窗，观察其他位置。图中的一个道集是导入时得到的接收线段，不是重新拼回的整炮；对照青色真值和红色预测检查漏检与到时偏差。
+
+**输入：** 上面的 `results/halfmile-res-unet/train`、其中的权重和划分清单、原 HDF5。只读取 validation，保留原预处理与逆处理，不再划分数据。
+
+本例每 1 轮保存权重，因此可以直接使用默认每 10 轮及末轮的展示设置。
+
+复制公用运行模板：
+
+```bash
+cp configs/runtime/visualize-runtime.yaml configs/runtime/halfmile-res-unet-visualize.local.yaml
+```
+
+在副本中将以下路径改为本例，其他资源参数及其作用见[可视化手册](../visualization.md#输入训练目录和两份配置)：
+
+```yaml
+train_dir: results/halfmile-res-unet/train      # 已有训练目录
+output_dir: results/halfmile-res-unet/gallery  # 独立的新图集目录
+checkpoint: null                  # 扫描周期权重；单独看 best 时填其路径
+sources: null                     # 读取原 HDF5；搬家时填原文件的新路径数组
+device: cpu                       # 与训练独立的出图进程
+```
+
+补齐现有权重的图像：
+
+```bash
+seismic-visualize configs/visualization/validation.yaml --runtime configs/runtime/halfmile-res-unet-visualize.local.yaml
+```
+
+训练期间可在另一终端给同一命令加 `--watch`，持续跟随新保存权重。未保存轮次会在状态中列明；不通过重新训练补造。原有监控图和曲线继续保留。
+
+**输出与阅读：** 打开 `results/halfmile-res-unet/gallery/README.md`，每轮通常有两张整集图和四张局部图；`selection.json` 记录成员与裁剪位置，`predictions.h5` 保留完整结果。概率与到时先在完整段上恢复，再裁局部图；无真值或漏检道不补画假到时。这些成员的指标仅用于观察，完整测试仍执行下一节命令。参数、重试和失败处理见[图集手册](../visualization.md)。
+
 ## 5. 测试、恢复与评价
 
 **本实验的选择：** 使用验证最优 `best.pt`，对原来留出的 69 炮中的 549 个接收段，共 3236 个 patch 测试。

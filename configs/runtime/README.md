@@ -17,8 +17,9 @@ seismic-train configs/random_noise/segc3_unet.yaml --runtime configs/runtime/tra
 | [train-runtime.yaml](train-runtime.yaml) | 训练与训练中的验证 | `sources` 中绑定实验的数据别名 |
 | [test-runtime.yaml](test-runtime.yaml) | 用训练好的权重评价测试集 | 命令的 `--manifest` 或 `--source` |
 | [predict-runtime.yaml](predict-runtime.yaml) | 用训练好的权重预测新数据 | 命令中权重后面的 HDF5 路径 |
+| [visualize-runtime.yaml](visualize-runtime.yaml) | 已保存权重的验证图集、批量补图及监听 | `train_dir` 读取保存的 validation 清单；`sources` 可指定搬移后的原 HDF5 |
 
-这三份带中文注释的文件是公用模板，随代码上传 GitHub。原来的 [runtime_cpu.example.yaml](../runtime_cpu.example.yaml) 继续保留供既有用法使用，新使用者从本目录选择。
+这四份带中文注释的文件是公用模板，随代码上传 GitHub。原来的 [runtime_cpu.example.yaml](../runtime_cpu.example.yaml) 继续保留供既有用法使用，新使用者从本目录选择。
 
 ## 填写自己的运行配置
 
@@ -63,3 +64,14 @@ seismic-predict results/experiment_01/train/best.pt /path/to/observed.h5 --runti
 **单次 CLI 的相对路径按启动命令的工作目录解析，不按 runtime 文件所在目录解析。** 上述命令统一从仓库根目录执行；数据路径不确定时使用绝对路径。改动 `output_dir` 后，也要相应修改后续命令中的权重和清单路径。
 
 首次运行可以用[小数据随机噪声教程](../../docs/examples/random_noise.md)，其准备脚本会自动生成等价的 runtime 文件；完整数据用法见[SEG C3 实验](../../docs/examples/segc3_random_noise.md)。这些模板沿用已有公共 CLI，不提供单独的训练或推理实现。缺文件、数据别名不匹配、未知参数、不可用设备或输出目录已存在时，程序会报错并说明问题。
+
+
+## 验证图集的 runtime
+
+`seismic-visualize` 使用独立的 [visualize-runtime.yaml](visualize-runtime.yaml)，不是将训练 runtime 原样传入：train_dir 指向已有训练目录，output_dir 指向独立图集，checkpoint 可选单权重，sources 是可选 HDF5 路径数组；workers 控制同时处理多少个权重。默认 CPU 单进程，GPU 必须 workers=1。其余全部字段及默认/约束由[图集参数手册](../../docs/visualization.md#完整参数明细)维护。
+
+```bash
+cp configs/runtime/visualize-runtime.yaml configs/runtime/visualize.local.yaml
+# Edit the copied runtime paths before running.
+seismic-visualize configs/visualization/validation.yaml --runtime configs/runtime/visualize.local.yaml
+```

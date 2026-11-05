@@ -90,3 +90,6 @@ training.py拥有plot_sample(path,observation,prediction,target,*,sampling,title
 metrics.py的write_metrics_csv(path,rows,evaluator)供普通/特殊预测共用：有评价行才生成metrics.csv；预测列保留原名，附input_和delta_前缀列。JSON是完整结果，另含真实dt、频带范围、非有限原因及有效数量；CSV空值必须结合JSON判断，不能当零。无标签没有伪指标或残差图。正式9配置最多5张推理道集图，写入HDF5的全部预测不受图数限制。
 
 扩展图式只添加renderer和opt-in schema，不能改评价域/随机训练轨迹。最小/真实配置见[随机噪声](../../../configs/random_noise/README.md)；验证`python -m pytest -q tests/workflow/test_training_monitor.py tests/workflow/test_workflow.py tests/test_docs.py`。
+
+
+普通训练的独立完整验证道集图集由 [visualization](../visualization/README.md) 拥有，复用本模块 HDF5 和四联图；固定/随机选样、监听和失败保留不属于 outputs。原 training_monitor 参数及消费者保持。

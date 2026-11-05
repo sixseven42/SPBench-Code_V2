@@ -79,6 +79,8 @@ Adam/AdamW 的学习率、betas、eps 和 weight_decay 分别影响参数更新�
 
 保留续训需要的 epoch 文件与同名 `.best.pt` 伴随文件。训练监控图与原幅值指标由 `outputs.params.training_monitor` 控制，属于[结果输出配置](results.md)；额外监控不改变 best 权重的选择规则。
 
+需要固定整集对比和随机局部放大图时，可在另一个进程运行[验证图集](visualization.md)。它读取已有周期权重，默认每 10 轮出图；新实验须让保存间隔覆盖这些轮次，已有训练无需重启。
+
 ## 参数明细
 
 | 配置块 | 完整参数 |

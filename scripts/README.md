@@ -1,6 +1,6 @@
 # 公共命令入口
 
-这里只解析参数并调用 seismic.api，算法归数据模块；已提供train/infer/test及D1单机顺序batch；D2提供只读逐实验结果汇总。
+这里只解析参数并调用所属公共 API，算法归数据模块；已提供train/infer/test及D1单机顺序batch；D2提供只读逐实验结果汇总。
 
 | 命令 | 参数／类型／默认 | 输出与失败 |
 | --- | --- | --- |
@@ -26,3 +26,6 @@
 
 
 文档维护命令：`python scripts/generate_guide_reference.py [--missing | --check]`。不带选项生成中文参数页；--missing列出缺中文说明；--check只读核验页与实际schema一致，过期时非零退出。没有模型训练或数据修改。归一化与数据划分参考采用逐参数小节，参数区仍从各自唯一schema生成；选择说明、例子和公式正文可独立编辑。说明源/覆盖清单见[教程维护](../docs/development/README.md#维护参数手册)。
+
+
+独立验证图集：`python scripts/visualize.py CONFIG --runtime PROFILE [--watch] [--retry-failed]` 或 `seismic-visualize`，调用 `seismic.visualization.visualize`。读已有权重和 validation 清单，不训练。完整参数、状态和输出见[模块说明](../src/seismic/visualization/README.md)，用户步骤见[图集教程](../docs/visualization.md)。参数表生成/检查：`python scripts/generate_visualization_reference.py [--check]`；新 schema 独立维护，不改实验参数生成器。

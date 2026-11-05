@@ -1,0 +1,10 @@
+# 路径均相对启动命令的工作目录。复制成 visualize.local.yaml 后填写。
+train_dir: results/experiment_01/train       # 已有或即将建立的训练目录
+output_dir: results/experiment_01/gallery    # 独立图集目录；成功节点可以核验后复用
+checkpoint: null                 # null: 扫描周期权重；指定 best.pt 等路径: 仅画该权重
+sources: null                    # 原始 HDF5 搬家时填路径数组；保持原数据身份，不重新划分
+device: cpu                      # cpu 或明确分配的 cuda / cuda:N；不自动抢占空闲卡
+num_threads: 2                   # 每个出图进程的 CPU 线程数
+workers: 1                       # 同时处理多少个权重；GPU 仅允许 1
+cache_bytes: 67108864            # 每个进程的道集缓存预算，64 MiB
+poll_seconds: 10                 # --watch 等待新权重的间隔，单位秒

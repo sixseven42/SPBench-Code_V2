@@ -26,7 +26,7 @@ outputs:
   name: hdf5
   params:
     max_figures: 5             # 最多输出 5 张道集图
-    comparison_layout: residual  # input、prediction、clean、input-prediction
+    comparison_layout: residual  # input、prediction、clean、prediction-clean
     training_monitor:
       sample_interval: 5      # 验证 patch 图的轮次间隔
       curve_interval: 5       # loss 及已有指标曲线的刷新间隔
@@ -40,6 +40,12 @@ outputs:
 `waveform` 提供基础 MSE/MAE/SNR，已完成的 50 轮随机噪声实验沿用它；`waveform_full` 提供上面的完整评价。不能修改旧权重的绑定配置后把新分数归为原实验结果。各项公式、delta 含义、聚合及非有限处理见[波形评价明细](reference/results.md#evaluationwaveform_full)和[评价模块](../src/seismic/evaluation/README.md)。
 
 `max_figures: 0` 只关闭道集图；`percentile` 控制显示色阶，不改数值和指标。`training_monitor` 省略时不执行额外监控，各 interval 为 0 可分别关闭；监控会增加计算量，但不会代替验证 loss 选择 best 权重。图像和 HDF5 分别保存。
+
+## 完整验证道集和局部窗
+
+需要每轮看更多位置时，使用独立的 `seismic-visualize`：默认每 10 轮选择 1 个固定验证道集、1 个随机验证道集和 4 个局部窗。它从已有权重复用训练绑定的推理与恢复，输出到单独 gallery 目录；初至也能展示概率和真值/预测到时。
+
+展示参数在 [validation.yaml](../configs/visualization/validation.yaml)，路径和设备在 [visualize-runtime.yaml](../configs/runtime/visualize-runtime.yaml)。它不替换 `training_monitor`，也不改变保存权重频率或正式指标；完整命令、参数及输入输出见[验证图集](visualization.md)。
 
 ## 初至评价
 

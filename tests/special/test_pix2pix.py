@@ -10,6 +10,7 @@ import subprocess
 import sys
 import numpy as np
 import pytest
+from tests.helpers.experiments import check_special_results
 import torch
 from torch import nn
 import yaml
@@ -307,6 +308,7 @@ def test_short_training_strict_reload_test_and_independent_unlabeled_process(tmp
     local = predict(
         run.artifacts["checkpoint"], external.path, runtime={"output_dir": str(tmp_path / "local")}
     )
+    check_special_results(tmp_path, run, tested, local)
     runtime = tmp_path / "runtime.yaml"
     runtime.write_text(yaml.safe_dump({"output_dir": str(tmp_path / "process")}))
     env = {**os.environ, "PYTHONPATH": str(ROOT / "src")}

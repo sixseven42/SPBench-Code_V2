@@ -103,6 +103,44 @@ def test_existing_config_identity_and_explicit_waveform_agree():
     np.testing.assert_array_equal(legacy.prediction, explicit.prediction)
 
 
+def test_restore_field_must_be_declared_but_can_have_no_transforms():
+    cfg = experiment()
+    cfg["inference"]["restore_field"] = "targte"
+    with pytest.raises(ValueError, match="restore_field.*targte"):
+        resolved(cfg)
+    cfg["data"]["roles"]["raw_signal"] = "signal"
+    cfg["inference"]["restore_field"] = "raw_signal"
+    cfg["data_pipeline"].pop(0)
+    record = make_record()
+    np.testing.assert_array_equal(
+        interpret(resolved(cfg), record).prediction, record.fields["input"]
+    )
+
+
+@pytest.mark.parametrize("order", ["patch_then_merge", "merge_then_restore"])
+def test_restore_requires_active_state_even_without_labels(order):
+    cfg = experiment()
+    cfg["inference"] = {
+        "batch_size": 2,
+        "interpretation": {
+            "name": "waveform",
+            "params": {"restore_field": "target", "kind": "signal", "restore_order": order},
+        },
+    }
+    cfg = resolved(cfg)
+    pipe = Pipeline(cfg["data_pipeline"])
+    record = make_record()
+    gather = pipe.prepare_gather(record, stage="predict")
+    refs = plan_patches(record.key, record.fields["input"].shape, pipe.patch_params)
+    views = [pipe.prepare_sample(gather, ref, stage="predict") for ref in refs]
+    assert "target" not in views[0].fields
+    del views[0].states["scale"]
+    component, params = resolve_interpretation(cfg["inference"])
+    arrays = np.stack([v.fields["input"] for v in views])
+    with pytest.raises(ValueError, match="scale.*state"):
+        reconstruct(record, [(arrays, views)], pipe, cfg, component.implementation(params))
+
+
 @pytest.mark.parametrize("method", ["max_abs", "minmax", "mean_std", "pan2020_symmetric"])
 @pytest.mark.parametrize("kind", ["signal", "residual", "direct_noise"])
 def test_shared_gather_inverse_after_merge(method, kind):

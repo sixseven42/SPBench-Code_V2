@@ -150,6 +150,32 @@ def test_batch_missing_and_source_relocation(trained, tmp_path):
         visualize(CONFIG, runtime={**rt, "sources": [wrong.path]})
 
 
+def test_overlap_after_source_move(tmp_path):
+    source = data(tmp_path)
+    cfg = experiment("dncnn", "patch", epochs=1)
+    cfg["data_pipeline"][0]["params"] = {"size": [16, 16], "overlap": 0.5}
+    cfg["data"]["split"]["counts"] = [1, 2, 1]
+    cfg["trainer"]["params"]["checkpoint_interval"] = 1
+    rt = {
+        "sources": {"prepared": source.path},
+        "output_dir": str(tmp_path / "train"),
+        "num_threads": 1,
+    }
+    run = train(cfg, runtime=rt)
+    moved = Path(source.path).rename(tmp_path / "moved.h5")
+    checkpoint = run.artifacts["last_checkpoint"]
+    gallery = runtime((tmp_path,), tmp_path, checkpoint=checkpoint, sources=[str(moved)])
+    assert visualize(CONFIG, runtime=gallery)["status"] == "completed"
+    reference = predict(
+        checkpoint, str(moved), runtime={"output_dir": str(tmp_path / "predict"), "num_threads": 1}
+    )
+    expected = {p.source_key: p for p in read_predictions(reference.artifacts["predictions"])}
+    saved = tmp_path / "gallery" / "single_epoch_0001" / "predictions.h5"
+    for actual in read_predictions(saved):
+        np.testing.assert_array_equal(actual.prediction, expected[actual.source_key].prediction)
+        np.testing.assert_array_equal(actual.coverage, expected[actual.source_key].coverage)
+
+
 def test_failure_retry_archives_and_strict_weights(trained, tmp_path):
     local = tmp_path / "train"
     shutil.copytree(trained[0] / "train", local)

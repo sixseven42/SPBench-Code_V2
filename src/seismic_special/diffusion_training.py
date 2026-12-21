@@ -10,8 +10,14 @@ import yaml
 from seismic.data.loading import collate_samples
 from seismic.data.records import json_text
 from seismic.training.components import REGISTRY
-from seismic.training.runner import atomic_save, manifest_identity, RunResult
-from seismic.training.checkpoints import checkpoint_due, validation_due, snapshot_best
+from seismic.training.runner import (
+    atomic_save,
+    manifest_identity,
+    RunResult,
+    execution_context,
+    save_epoch,
+)
+from seismic.training.checkpoints import validation_due
 from seismic.training.monitor import monitor_epoch
 from .execution import execution_device
 from .data import prepare_split, prepare_datasets
@@ -112,6 +118,7 @@ def train_diffusion(
         tp = cfg["trainer"]["params"]
         history, best, best_epoch = [], float("inf"), -1
         identity = manifest_identity(manifest)
+        encoded_history = []
         for epoch in range(tp["epochs"]):
             datasets[1].set_epoch(epoch)
             shared = dict(
@@ -195,14 +202,7 @@ def train_diffusion(
                 "python_rng": random.getstate(),
                 "cuda_rng": torch.cuda.get_rng_state_all() if device.type == "cuda" else None,
             }
-            if improved:
-                atomic_save(root / "best.pt", bound, binary=True)
-            if checkpoint_due(epoch, tp["epochs"], tp):
-                path = root / f"epoch_{epoch:04d}.pt"
-                atomic_save(path, bound, binary=True)
-                if "checkpoint_interval" in tp and best_epoch >= 0:
-                    snapshot_best(path, root / "best.pt")
-            atomic_save(root / "history.json", json_text(history))
+            path = save_epoch(root, bound, encoded_history)
             print(
                 (
                     f"DDPM epoch {epoch}: noise={vn['loss']:.8g}, reconstruction={vr['loss']:.8g}"
@@ -224,6 +224,7 @@ def train_diffusion(
                 "history": str(root / "history.json"),
                 "split_manifest": str(root / "split_manifest.json"),
             },
+            execution=execution_context(device, history=history),
         )
         atomic_save(root / "artifacts.json", json_text(asdict(result)))
         return result

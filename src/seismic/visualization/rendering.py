@@ -1,6 +1,6 @@
 """Checkpoint visualization orchestration; numerical work stays in shared components."""
 
-from dataclasses import asdict, replace
+from dataclasses import asdict
 from pathlib import Path
 import time
 import traceback
@@ -10,28 +10,14 @@ from .sampling import select, crops
 from .figures import plot_first_break
 
 
-def relocated_manifest(path, sources=None):
-    from ..data.split import load_manifest
-    from ..data.storage import GatherStore
-
-    manifest = load_manifest(path)
-    with GatherStore(sources if sources is not None else manifest.sources) as store:
-        actual = {(ref.file_id, ref.revision, ref.count): ref for ref in store.refs}
-    expected = [(ref.file_id, ref.revision, ref.count) for ref in manifest.sources]
-    if set(actual) != set(expected):
-        raise ValueError(
-            "Source identities/revisions/counts differ from the saved split; supply the original HDF5 files"
-        )
-    return replace(manifest, sources=tuple(actual[key] for key in expected))
-
-
 def render(request):
     import torch
     from torch.utils.data import DataLoader
     from ..config import resolve_config
+    from ..data.split import load_manifest
     from ..data.loading import GatherDataset, collate_samples
     from ..models import build_model
-    from ..processing import Pipeline, NormalizationState, plan_patches
+    from ..processing import Pipeline, NormalizationState
     from ..training.components import required_inputs
     from ..training.runner import load_checkpoint, manifest_identity
     from ..training.monitor import observation_record
@@ -76,7 +62,7 @@ def render(request):
             )
         if bound["epoch"] + 1 != request["epoch"]:
             raise ValueError("Checkpoint epoch disagrees with its selected epoch")
-        manifest = relocated_manifest(request["manifest"], runtime["sources"])
+        manifest = load_manifest(request["manifest"], sources=runtime["sources"])
         if manifest_identity(manifest) != bound["split_identity"]:
             raise ValueError("Saved split differs from the checkpoint training split")
         for path, expected in request["source_signatures"].items():
@@ -106,7 +92,7 @@ def render(request):
 
         def predictions():
             for role, ref in selected:
-                refs = plan_patches(ref.key, ref.original_shape, pipeline.patch_params)
+                refs = pipeline.plan_patches(ref.key, ref.original_shape)
                 dataset = GatherDataset(
                     manifest.sources,
                     refs,

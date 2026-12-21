@@ -19,6 +19,7 @@ from seismic.data.records import GatherRecord, GatherKey, FieldSpec
 from seismic.inference.interpolation_replay import (
     external_sequence,
     interpolation_pipeline,
+    restore_prediction,
     validate_external_record,
 )
 from seismic.inference.replay import _forward_replay_gathers
@@ -162,7 +163,9 @@ def test_global_reference_scale_precedes_mask_and_patch_without_local_rescaling(
             np.testing.assert_allclose(seen[cursor][0], expected[window], rtol=2e-7, atol=1e-7)
             cursor += 1
         np.testing.assert_allclose(prediction, expected, rtol=3e-7, atol=1e-7)
-        restored = prediction.astype(np.float64) * 9.5 / gain
+        # Keep the independent float64 gain above. Exercise the actual dtype-matched
+        # inverse here so a different power implementation cannot bias the round trip.
+        restored = restore_prediction(prediction, p)
         original_masked = clean.copy()
         original_masked[1::2] = 0
         np.testing.assert_allclose(restored, original_masked, rtol=4e-7, atol=1e-6)

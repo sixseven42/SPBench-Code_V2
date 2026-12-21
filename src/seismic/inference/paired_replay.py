@@ -22,7 +22,7 @@ from ..processing import OverlapAccumulator, extract_patch
 from ..processing._kernels import normalize, denormalize
 from ..outputs import PredictionRecord, write_predictions
 from ..evaluation.paired_replay import evaluate_paired_replay
-from ..training.runner import atomic_save, RunResult
+from ..training.runner import atomic_save, RunResult, execution_context
 from .replay import _forward_replay_gathers
 
 
@@ -337,6 +337,7 @@ def replay_paired(checkpoint, source, recipe, *, runtime=None):
                 "metrics": str(root / "metrics_summary.json"),
                 "receipt": str(root / "receipt.json"),
             },
+            execution=execution_context(device),
         )
         atomic_save(root / "artifacts.json", json_text(asdict(result)))
         return result

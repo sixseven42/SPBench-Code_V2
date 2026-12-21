@@ -148,7 +148,9 @@ components.py 拥有 loss/optimizer/scheduler/input/output 注册器与参数定
 
 `masked_mse(prediction,target,structural,label_validity)` 四项同形 Tensor 必填，两个 mask 必须 bool，返回 (loss或None, 全局有效数, detached损失和)。观测 mask 不替代结构或标签有效性；DDP 归约已通过两进程 CPU Gloo/DDP 梯度和全局有效分母对照（包括一个 rank 无有效元素），但 runner 尚不提供分布式生命周期。普通 runner 遇到已初始化多进程组会拒绝。
 
-`RunResult(run_id,output_dir,status,artifacts)` 四字段必填；记录路径，不返回全量权重到 UI。产物：resolved_config.yaml、split_manifest.json、history.json、epoch_NNNN.pt、best.pt、artifacts.json。失败 receipt 标 failed，临时写入清理；output_dir 已有则拒绝，不覆盖另一个运行。
+`RunResult(run_id,output_dir,status,artifacts,execution=None)` 前四字段必填；记录路径，不返回全量权重到 UI。产物：resolved_config.yaml、split_manifest.json、history.json、epoch_NNNN.pt、best.pt、artifacts.json。失败 receipt 标 failed，临时写入清理；output_dir 已有则拒绝，不覆盖另一个运行。
+
+新运行的 artifacts.json 顶层 execution 记录 Python、NumPy、Torch、设备、线程与 NumPy 指令集禁用项。CUDA 运行另记 GPU、CUDA、cuDNN、矩阵乘法及卷积的 TF32 开关、cuDNN 确定性及自动选核设置。训练的 validation_epochs 按实际历史列出验证过的轮次（从 1 开始，含续训继承部分）。普通训练的 parent 为 null 或父 checkpoint 的 sha256 和已完成轮数。input_fields 为流水线的输入字段，拼接顺序和重复使用以 resolved_config.yaml 的 model_input 为准。旧回执可以缺少 execution。这些记录不改变配置身份、计算策略、历史格式和权重内容。
 
 ## 三种网络输入配置
 
@@ -371,3 +373,7 @@ sample_interval时用seed+epoch的局部随机数从验证成员中选道集再�
 
 
 2026-11-04初至正式v4在patch前通过可选first_break_label_validity排除完整全零道；普通BCE/Dice和HUNet主/辅助均复用现有label_validity，无新增loss或trainer分支。初至前全零patch仍监督，整批无有效元素在forward前跳过、整轮无有效监督报错。规则及输入统计/阶段边界见[processing](../processing/README.md#初至完整道标签的损失有效性)。
+
+### 快照写入
+
+普通训练、Pix2Pix 和两类扩散训练共用 runner.save_epoch。每轮监控完成后将新增历史行编码一次，完整 JSON 仍逐轮原子替换，续训从权重内的历史开始。缓存只在本次训练中保留，无需附加文件。最优轮与定期快照重合时优先将已保存的 best.pt 硬链接为该轮文件，不支持硬链接时独立写入。下一次刷新 best.pt 使用原子替换，旧轮文件保留原字节。读取或复制权重即可，避免原地写入链接文件。验证命令为 `python -m pytest tests/workflow/test_validation_interval.py tests/workflow/test_training_monitor.py tests/training/test_training_contract.py`。

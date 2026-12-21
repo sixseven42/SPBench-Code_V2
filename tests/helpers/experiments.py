@@ -1,10 +1,11 @@
 """Shared test-only experiments helpers; no production registration."""
 
+import csv
 import numpy as np
 from seismic.data.storage import write_dataset
 from seismic.data import FieldSpec
 from dataclasses import replace
-from seismic.api import open_dataset
+from seismic.api import open_dataset, collect_results
 from seismic.processing import Pipeline
 from tests.helpers.data import rule
 
@@ -128,3 +129,29 @@ def experiment(model="unet", scope="gather", epochs=1):
         "evaluation": {"metrics": ["mse", "mae", "snr"]},
         "outputs": {"name": "hdf5", "params": {}},
     }
+
+
+def check_special_results(root, trained, tested, predicted):
+    result = collect_results(
+        [run.output_dir for run in (trained, tested, predicted)], output_dir=root / "report"
+    )
+    train, test, predict = result["rows"]
+    assert all(row["integrity"] == "metadata_snapshot" for row in result["rows"])
+    assert train["training"]["epochs"] and test["metrics"] and not predict["metrics"]
+    assert test["evidence"]["evaluation"]["run_id"] == tested.run_id
+    assert (
+        test["evidence"]["evaluation"]["checkpoint_sha256"]
+        == test["evidence"]["prediction_run"]["checkpoint_sha256"]
+    )
+    with open(result["artifacts"]["csv"], encoding="utf-8-sig") as f:
+        row = next(csv.DictReader(f))
+    assert row["training.last_validation_loss"]
+    last = train["training"]["epochs"][-1]
+    if "validation_reconstruction" in last:
+        assert (
+            float(row["training.last_validation_loss"]) == last["validation_reconstruction"]["loss"]
+        )
+        assert float(row["training.last_train_loss"]) == last["train"]["loss"]
+    else:
+        assert float(row["training.last_validation_loss"]) == last["validation"]["values"]["loss"]
+        assert "g_total" in last["train"]["values"] and not row["training.last_train_loss"]

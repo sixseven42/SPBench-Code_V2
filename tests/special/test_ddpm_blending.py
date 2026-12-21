@@ -9,6 +9,7 @@ import subprocess
 import sys
 import numpy as np
 import pytest
+from tests.helpers.experiments import check_special_results
 import torch
 import yaml
 from seismic.compat.selected_unet import file_hash
@@ -210,6 +211,7 @@ def test_paired_training_existing_test_external_and_unlabeled_cli(tmp_path):
     local = predict(
         run.artifacts["checkpoint"], external.path, runtime={"output_dir": str(tmp_path / "local")}
     )
+    check_special_results(tmp_path, run, tested, local)
     runtime = tmp_path / "runtime.yaml"
     runtime.write_text(yaml.safe_dump({"output_dir": str(tmp_path / "process")}))
     proc = subprocess.run(

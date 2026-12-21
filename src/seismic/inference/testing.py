@@ -8,7 +8,8 @@ from ..data.records import FieldSpec, json_text
 from ..data.split import load_manifest
 from ..data.loading.dataset import PreparedGatherDataset
 from ..processing.schema import obj
-from ..training.runner import manifest_identity
+from ..training.runner import manifest_identity, atomic_save
+from ..outputs.metrics import write_metrics_csv
 
 TEST_SCHEMA = obj(
     {
@@ -57,7 +58,8 @@ def array_digest(array):
     return digest.hexdigest()
 
 
-def prepare_test(record, refs, pipeline, states, request):
+def prepare_test(record, refs, pipeline, states, request, *, roles=None):
+    observations = {}
     stage = "test" if request["preparation"] == "synthetic" else "predict"
     if stage == "test":
         view, observations = pipeline.prepare_test_gather(record, states=states)
@@ -79,6 +81,19 @@ def prepare_test(record, refs, pipeline, states, request):
         "shape": list(record.fields[pipeline.input_field].shape),
         "stage": stage,
         "patches": len(refs),
+        "source_fields": {
+            name: (roles or {}).get(name, name)
+            if name in record.fields and name not in observations
+            else None
+            for name in pipeline.input_fields
+        },
+        "auxiliary_sha256": {
+            name: array_digest(record.fields[name])
+            for name in pipeline.input_fields
+            if name in record.fields
+            and name != pipeline.input_field
+            and name not in pipeline.observation_fields
+        },
         "observation_sha256": array_digest(record.fields[pipeline.input_field]),
         "mask_sha256": {
             name: array_digest(record.fields[name])
@@ -87,3 +102,61 @@ def prepare_test(record, refs, pipeline, states, request):
         },
     }
     return record, PreparedGatherDataset(view, refs, pipeline, stage=stage, states=states), receipt
+
+
+def save_evaluation(
+    root,
+    rows,
+    evaluator,
+    *,
+    run_id,
+    checkpoint_hash,
+    evaluation,
+    interpretation,
+    selected_gathers,
+    observations,
+):
+    """Persist prediction metrics and optional labeled test evidence for any trainer."""
+    metrics = (
+        {
+            "status": "available"
+            if any(row["status"] == "available" for row in rows)
+            else "unavailable",
+            "per_gather": rows,
+            "summary": evaluator.aggregate(rows),
+        }
+        if rows
+        else {
+            "status": "not_applicable",
+            "reason": "Evaluation disabled or no matching reference label for the declared output",
+        }
+    )
+    metrics.update(
+        run_id=run_id,
+        evaluation=evaluation,
+        interpretation=interpretation,
+        checkpoint_sha256=checkpoint_hash,
+        selected_gathers=selected_gathers,
+        reference_gathers=len(rows),
+    )
+    if observations:
+        atomic_save(
+            root / "test_observations.json",
+            json_text(
+                {
+                    "format": "seismic-next-test-observations",
+                    "schema_version": 1,
+                    "run_id": run_id,
+                    "gathers": observations,
+                }
+            ),
+        )
+    atomic_save(root / "metrics.json", json_text(metrics))
+    write_metrics_csv(root / "metrics.csv", rows, evaluator)
+    artifacts = {"metrics": str(root / "metrics.json"), "metrics_status": metrics["status"]}
+    if observations:
+        artifacts.update(
+            test_request=str(root / "test_request.json"),
+            test_observations=str(root / "test_observations.json"),
+        )
+    return artifacts

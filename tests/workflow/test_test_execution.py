@@ -9,6 +9,7 @@ import sys
 
 import numpy as np
 import pytest
+import torch
 import yaml
 from seismic.api import evaluate_test, train, predict, open_dataset, import_data
 from seismic.data import FieldSpec
@@ -77,6 +78,11 @@ def test_nine_combinations_restore_clean_reference(tmp_path, clean, scope, task,
         runtime={"output_dir": str(tmp_path / "test")},
     )
     (prediction,) = read_predictions(output.artifacts["predictions"])
+    assert output.execution["device"] == "cpu"
+    assert output.execution["torch"] == str(torch.__version__)
+    receipt = json.loads(Path(output.artifacts["test_observations"]).read_text())["gathers"][0]
+    assert receipt["covered_points"] == prediction.coverage.sum()
+    assert receipt["source_fields"]["input"] is None
     assert prediction.source_key.gather_id == 3
     with open_dataset(clean) as store:
         record = store.read(store.keys[3])
@@ -89,6 +95,23 @@ def test_nine_combinations_restore_clean_reference(tmp_path, clean, scope, task,
         load_checkpoint(trained.artifacts["checkpoint"])["pipeline_states"]
         == bound["pipeline_states"]
     )
+
+
+def test_gapped_windows_report_actual_coverage(tmp_path, clean):
+    cfg = configuration()
+    patch = next(s for s in cfg["data_pipeline"] if s["name"] == "patchify")
+    patch["params"].update(size=[8, 8], stride=[12, 12])
+    trained = fitted(tmp_path, clean, cfg)
+    tested = evaluate_test(
+        trained.artifacts["checkpoint"],
+        preparation="synthetic",
+        manifest=trained.artifacts["split_manifest"],
+        runtime={"output_dir": str(tmp_path / "test")},
+    )
+    (prediction,) = read_predictions(tested.artifacts["predictions"])
+    receipt = json.loads(Path(tested.artifacts["test_observations"]).read_text())["gathers"][0]
+    assert receipt["covered_points"] == prediction.coverage.sum() == 4 * 8 * 8
+    assert receipt["covered_points"] < np.prod(receipt["shape"])
 
 
 def test_external_existing_synthetic_and_unlabeled(tmp_path, clean, monkeypatch):
@@ -269,7 +292,6 @@ def test_empty_observed_patch_fails_in_test_entry(tmp_path, clean):
 
 
 def test_external_synthetic_uses_all_sources_without_training(tmp_path, clean, monkeypatch):
-    import torch
     from seismic.training import supervised
 
     cfg = configuration("noise_noise", "gather")

@@ -24,7 +24,7 @@ from ..processing._kernels import (
 )
 from ..evaluation._legacy_metrics import compute_shot_metrics, compute_binned_metrics
 from ..outputs import PredictionRecord, write_predictions
-from ..training.runner import atomic_save, RunResult
+from ..training.runner import atomic_save, RunResult, execution_context
 from .replay import _forward_replay_gathers
 
 
@@ -71,6 +71,16 @@ def external_sequence(store, params):
             reference, rng=np.random.default_rng(params["mask"]["seed"]), **masking
         )
         yield record, masked, reference, {"missing_trace_indices": np.flatnonzero(missing).tolist()}
+
+
+def restore_prediction(prediction, params):
+    """Undo the optional global scaling in the original replay dtype before gain inversion."""
+    normalization = params.get("input_normalization")
+    if normalization is not None:
+        prediction = prediction * np.float32(
+            max(normalization["expected_max_abs"], normalization["epsilon"])
+        )
+    return inverse_spherical_divergence_correction(prediction, **params["gain"])
 
 
 def interpolation_pipeline(params):
@@ -167,15 +177,7 @@ def replay_interpolation(checkpoint, source, recipe, *, runtime=None):
                     predictions[i] = prediction
                     sample_ids.extend(ref.sample_id for ref in refs)
                     mask_indices.append(state["missing_trace_indices"])
-                    gained_prediction = prediction
-                    if p.get("input_normalization") is not None:
-                        normalization = p["input_normalization"]
-                        gained_prediction = prediction * np.float32(
-                            max(normalization["expected_max_abs"], normalization["epsilon"])
-                        )
-                    restored = inverse_spherical_divergence_correction(
-                        gained_prediction, **p["gain"]
-                    )
+                    restored = restore_prediction(prediction, p)
                     if i % 200 == 0 or i + 1 == len(store.keys):
                         print(f"External replay gathers {i + 1}/{len(store.keys)}", flush=True)
                     yield PredictionRecord(
@@ -267,6 +269,7 @@ def replay_interpolation(checkpoint, source, recipe, *, runtime=None):
                 "metrics_per_shot": str(root / "metrics_per_shot.csv"),
                 "receipt": str(root / "receipt.json"),
             },
+            execution=execution_context(device),
         )
         atomic_save(root / "artifacts.json", json_text(asdict(result)))
         return result

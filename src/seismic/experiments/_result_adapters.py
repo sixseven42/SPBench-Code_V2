@@ -115,6 +115,16 @@ def _ordinary(row, documents):
     if metrics["status"] == "not_applicable":
         row["comparability"] = "not_applicable"
         return
+    per_gather = metrics["per_gather"]
+    if metrics.get("reference_gathers", len(per_gather)) != len(per_gather):
+        raise ValueError("Reference gather count differs from saved evaluation rows")
+    # Earlier snapshots may lack the evaluator parameters needed to reproduce a reduction.
+    if "evaluation" in metrics and name in {"waveform", "waveform_full", "first_break_picks"}:
+        from ..evaluation.components import resolve_evaluation
+
+        component, params = resolve_evaluation(evaluation)
+        if component.implementation(params).aggregate(per_gather) != summary:
+            raise ValueError("Saved summary differs from the per-gather evaluation")
     observations = documents.get("test_observations.json") or {}
     if not request or not observations:
         row["issues"].append(
@@ -139,11 +149,10 @@ def _ordinary(row, documents):
         raise ValueError("Test members and observation identities differ")
     if observations.get("run_id") != row["run_id"]:
         raise ValueError("Test observations belong to another run")
-    per_gather = metrics.get("per_gather", [])
-    if len({_json(r["source_key"]) for r in per_gather}) != len(per_gather):
-        raise ValueError("Duplicate evaluated gather")
-    if any(r["source_key"] not in members for r in per_gather):
-        raise ValueError("Evaluated gather is outside saved test membership")
+    if metrics.get("selected_gathers", len(members)) != len(members):
+        raise ValueError("Selected gather count differs from test membership")
+    if [r["source_key"] for r in per_gather] != members:
+        raise ValueError("Evaluated gathers differ from the ordered test membership")
     if name not in {"waveform", "waveform_full", "first_break_picks"}:
         row["issues"].append("Comparison identity unavailable: unsupported evaluation protocol")
         return
@@ -253,7 +262,14 @@ def _historical(row, documents):
         row["counts"]["n_test_patches"] = summary["n_test_patches"]
     elif name.startswith("selected_interpolation_"):
         row.update(task="interpolation", target="clean", metrics=_metric_values(summary))
-    elif name == "selected_blending_unet":
+    elif name == "selected_t02_comp_ddpm_corrected":
+        row.update(task="blending", target="clean")
+        # "restored" is a historical alias of denoised in the normalized domain.
+        for role in ("input", "denoised", "delta"):
+            row["metrics"].update(_metric_values(summary[role], role + "."))
+        for key in ("input_snr_valid_count", "denoised_snr_valid_count", "snr_total_count"):
+            row["counts"][key] = summary[key]
+    elif name.startswith("selected_blending_"):
         row.update(task="blending", target="clean")
         for role, value in summary["roles"].items():
             for kind in ("metrics", "binned"):

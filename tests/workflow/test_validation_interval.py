@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 import torch
 from seismic.api import train
+from seismic.data.records import json_text
 from seismic.training.runner import load_checkpoint
 from tests.helpers.data import data
 from tests.helpers.experiments import experiment
@@ -27,6 +28,8 @@ def test_sparse_validation_resume_before_and_after_first_best(tmp_path):
     run = train(cfg, runtime={**runtime, "output_dir": str(tmp_path / "full")})
     last = load_checkpoint(run.artifacts["last_checkpoint"])
     assert [r["epoch"] for r in last["history"] if "validation" in r] == [1, 2]
+    assert run.execution["validation_epochs"] == [2, 3]
+    assert Path(run.artifacts["history"]).read_text() == json_text(last["history"])
     early = tmp_path / "full/epoch_0000.pt"
     assert load_checkpoint(early)["best_epoch"] == -1
     assert not early.with_suffix(".best.pt").exists()
@@ -42,6 +45,7 @@ def test_sparse_validation_resume_before_and_after_first_best(tmp_path):
         )
         result = load_checkpoint(resumed.artifacts["last_checkpoint"])
         assert result["history"] == last["history"]
+        assert Path(resumed.artifacts["history"]).read_text() == json_text(last["history"])
         assert result["best_epoch"] == last["best_epoch"]
         for key in last["model"]:
             torch.testing.assert_close(result["model"][key], last["model"][key], rtol=0, atol=0)
@@ -94,3 +98,32 @@ def test_special_validation_is_not_executed_between_intervals(tmp_path, method, 
     assert sum(training for training, _ in calls) == 3
     assert sum(not training for training, _ in calls) == (2 if method == "pix2pix" else 4)
     assert Path(run.artifacts["checkpoint"]).is_file()
+
+
+@pytest.mark.parametrize("links", [True, False])
+def test_best_update_preserves_previous_snapshot(tmp_path, monkeypatch, links):
+    from seismic.training.runner import save_epoch
+
+    if not links:
+
+        def unavailable(*args):
+            raise OSError("No hard link support")
+
+        monkeypatch.setattr("os.link", unavailable)
+    encoded, history = [], []
+    for epoch in range(2):
+        history.append({"epoch": epoch, "note": "Δ"})
+        snapshot = save_epoch(
+            tmp_path,
+            {
+                "history": history,
+                "epoch": epoch,
+                "best_epoch": epoch,
+                "config": {"trainer": {"params": {"epochs": 2}}},
+            },
+            encoded,
+        )
+        assert snapshot.read_bytes() == (tmp_path / "best.pt").read_bytes()
+        assert (tmp_path / "history.json").read_text() == json_text(history)
+    assert torch.load(tmp_path / "epoch_0000.pt", weights_only=True)["epoch"] == 0
+    assert torch.load(tmp_path / "best.pt", weights_only=True)["epoch"] == 1

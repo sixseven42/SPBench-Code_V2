@@ -116,6 +116,7 @@ global 流式统计使用 float64 Chan 合并，按有效点出现次数计数�
 
 ## Patch 与随机身份接口
 
+- `Pipeline.plan_patches(key, shape)` 使用该流水线保存的 patchify 参数，输入及返回同下。
 - plan_patches(key: GatherKey, shape: 正整数二元组, params: dict)，全部必填，返回 tuple[SampleRef]，不读取波形、不划分集合。网格末尾贴边，短尺寸才补齐；允许 stride 留空隙但不宣称完整覆盖。
 - extract_patch(array: 2D ndarray, ref: SampleRef)，均必填，返回 (同 dtype patch, bool 结构有效范围)。按真实位置取值、右端补零。
 - OverlapAccumulator(key, shape, *, dtype=np.float64)，key/shape 必填；浮点 dtype 可选。add(prediction, ref, *, prediction_valid=None) 要求同形预测和 ref；可选 bool 表明预测是否存在，与标签无效不同。finish() 返回 (原尺寸数组, bool coverage, int64 count)，未覆盖处 NaN，不伪装零值。重复 sample_id 拒绝。
@@ -161,6 +162,8 @@ result, coverage, count = fusion.finish()
 
 
 ## 有序执行与扩展接口
+
+无标签预测仍会记录本阶段 `apply_to` 中缺席标签的变换步骤，供模型输出逆处理使用，无需构造标签值。恢复只撤销显式作用于该字段的步骤。应有的步骤状态缺失时报告步骤 id 和字段名，未执行的阶段无需提供状态。
 
 pipeline.py 拥有 Pipeline、Transform、ProcessingView 和 processing.REGISTRY。Pipeline(steps, *, input_field="input", input_fields=None) 接必填步骤列表；input_fields 默认为主 input，来自模型 adapter 时可额外包含 mask，不能包含监督 target。每一步有 id/name/params/stages，sample builder 必须恰一个且在所有阶段运行；resolved_stride 随解析配置保存。
 

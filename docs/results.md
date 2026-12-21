@@ -135,9 +135,11 @@ MSE/MAE越小通常越接近参考，SNR看定义及有效数量；跨数据、�
 seismic-collect results/segc3-unet-50/train results/segc3-unet-50/test --output-dir results/segc3-unet-50/report
 ```
 
+如果训练数据已搬移，使用 `from seismic.api import load_manifest` 后执行 `load_manifest("train/split_manifest.json", sources=["new/data.h5"]).save("moved.json")`。测试时传 `--manifest moved.json`。多文件清单须提供所有原文件，原路径可以失效。重新导入数据会改变身份。
+
 输出已有则换新目录。CSV每实验一行，列很多时用JSON/Markdown看上下文；缺失值空白不表示0。JSON中rows含metrics/counts/training、evaluation_status、comparison_status、comparison_group和evidence。非有限值以null加原分类保存。
 
-comparison_group相同表示已保存的测试成员/观测/参考/评价身份满足当前保守比较规则，不证明统计显著性。unknown表示证据不足；普通predict缺test观测回执也可能有分数但可比性unknown。collect不重推理、不重算指标、不做跨seed均值或排名。
+comparison_group相同表示已保存的测试成员/观测/参考/评价身份满足当前保守比较规则，不证明统计显著性。unknown表示证据不足；普通predict缺test观测回执也可能有分数但可比性unknown。collect 对已保存评价配置的内置指标按逐道集明细复核汇总，读取预测文件的运行信息，无需加载波形、重新推理或跨种子平均。
 
 历史结果与对应比较方法见[按任务选择旧权重推理](../configs/reproduction/README.md)。未冻结全量预测的历史实验只能核对已记录指标，不能据此宣称逐点波形一致。
 
@@ -147,3 +149,9 @@ comparison_group相同表示已保存的测试成员/观测/参考/评价身份�
 `seismic.outputs.read_predictions(path)` 按需读取保存的结果；`seismic.api.evaluate_test` 编排测试、恢复与评价，`collect_results(sources, *, output_dir)` 汇总已有结果。评价组件接收预测、原幅值参考和有效性并返回指标/数量，详细合同及扩展步骤见[评价模块](../src/seismic/evaluation/README.md)与[输出模块](../src/seismic/outputs/README.md)。
 
 至此完成数据到结果的七个步骤。批量执行多个实验可阅读[批量运行](experiments.md)，其余补充资料见[教程目录](README.md)。
+
+### 定位复测差异
+
+先看 artifacts.json 的 execution。训练时用 parent 和 validation_epochs 区分续训与直训、确认实际验证轮次。测试时将 input_fields 与配置的 model_input、data.roles、data_pipeline 对照。test_observations.json 中的 source_fields 和各输入摘要能定位观测差异。将 covered_points 除以 shape 两维乘积可得空间覆盖率，指标还要考虑标签有效性。初至拾取若在阈值附近变化，核对设备、库版本和 TF32 设置。旧回执缺项表示没有记录。
+
+Pix2Pix、DDPM 和面波双变量 DDPM 的结果可使用同一个 `seismic-collect` 命令。Pix2Pix 的生成器和判别器损失见 JSON 的训练明细，CSV 的单一训练损失列留空。DDPM 的验证损失列采用重建损失。历史 T02_comp 的 restored 是归一化 denoised 的别名，收集时不重复列出。

@@ -150,7 +150,7 @@ def test_same_conditions_group_models_scales_seeds_and_deduplicate(tmp_path):
     result = collect(tmp_path, [a, b, a, alias])
     rows = result["rows"]
     assert len(rows) == 2
-    assert rows[0]["comparison_group"] == rows[1]["comparison_group"] != None
+    assert rows[0]["comparison_group"] == rows[1]["comparison_group"] is not None
     assert rows[0]["metrics"] == {"mse": 2.5, "mae": 1.0, "snr": None}
     assert rows[0]["counts"]["eligible_elements"] == 64
     assert rows[0]["evidence"]["evaluation"]["per_gather"][0]["nonfinite"]["snr"] == "+inf"
@@ -221,7 +221,8 @@ def historical(root, family):
         "noise": "selected_seg45_unet",
         "interpolation": "selected_interpolation_wrdl",
         "paired": "selected_ground_roll_sanet",
-        "blending": "selected_blending_unet",
+        "blending": "selected_blending_atten_unet",
+        "ddpm_blending": "selected_t02_comp_ddpm_corrected",
         "picks": "selected_halfmile_first_break_unet",
     }
     p = {
@@ -256,6 +257,12 @@ def historical(root, family):
             "sample_counts": [64],
             "snr_valid_gathers": {"total": 1},
         },
+        "ddpm_blending": {
+            **{k: scalar for k in ("input", "denoised", "delta", "restored")},
+            "input_snr_valid_count": 1,
+            "denoised_snr_valid_count": 1,
+            "snr_total_count": 1,
+        },
         "picks": {
             "test": {k: 1.0 for k in LEGACY_PICK_METRICS},
             "best_epoch": 19,
@@ -281,7 +288,9 @@ def historical(root, family):
     return summary
 
 
-@pytest.mark.parametrize("family", ["noise", "interpolation", "paired", "blending", "picks"])
+@pytest.mark.parametrize(
+    "family", ["noise", "interpolation", "paired", "blending", "ddpm_blending", "picks"]
+)
 def test_historical_adapters_keep_comparison_failure_and_only_metrics(tmp_path, family):
     root = tmp_path / "run"
     summary = historical(root, family)
@@ -293,6 +302,10 @@ def test_historical_adapters_keep_comparison_failure_and_only_metrics(tmp_path, 
     assert row["comparison_group"]
     assert not any("epoch" in k or "params" in k or "frequency_range" in k for k in row["metrics"])
     assert row["counts"]["patches"] == 7
+    if family == "ddpm_blending":
+        assert row["counts"]["snr_total_count"] == 1
+        assert row["metrics"]["denoised.snr"] == 4.0
+        assert "restored.snr" not in row["metrics"]
     if family == "picks":
         ordinary(tmp_path / "new", first_break=True)
         new = collect(tmp_path, tmp_path / "new", "newsummary")["rows"][0]
@@ -323,6 +336,37 @@ def test_incomplete_or_corrupt_success_never_exports_trusted_scores(tmp_path, br
     assert row["comparison_group"] is None
     assert row["metrics"] == {}
     assert row["issues"]
+
+
+@pytest.mark.parametrize("damage", ["checkpoint", "predictions", "summary", "missing_row", "count"])
+def test_standalone_test_rejects_mixed_or_incomplete_results(tmp_path, damage):
+    root = tmp_path / "run"
+    cfg, metrics = ordinary(root)
+    request = json.loads((root / "test_request.json").read_text())
+    request["checkpoint_sha256"] = "a" * 64
+    metrics.update(
+        checkpoint_sha256="b" * 64 if damage == "checkpoint" else "a" * 64,
+        evaluation=cfg["evaluation"],
+        selected_gathers=2 if damage == "count" else 1,
+        reference_gathers=1,
+    )
+    if damage == "predictions":
+        with h5py.File(root / "predictions.h5", "r+") as handle:
+            handle["run"][()] = json.dumps({"run_id": "another"})
+    if damage == "summary":
+        metrics["summary"]["values"] = {**metrics["summary"]["values"], "mse": 0}
+    if damage == "missing_row":
+        observations = json.loads((root / "test_observations.json").read_text())
+        extra = {**request["members"][0], "gather_id": 1}
+        request["members"].append(extra)
+        observations["gathers"].append({**observations["gathers"][0], "source_key": extra})
+        save(root, "test_observations.json", observations)
+        metrics["selected_gathers"] = 2
+    save(root, "test_request.json", request)
+    save(root, "metrics.json", metrics)
+    row = collect(tmp_path, root)["rows"][0]
+    assert row["integrity"] == "invalid"
+    assert not row["metrics"] and row["issues"]
 
 
 def test_predict_sources_and_unknown_group_without_test_evidence(tmp_path):

@@ -31,7 +31,7 @@ flowchart LR
 | 混叠压制 | [T02_mod ResUNet](docs/examples/t02_mod_blending.md) |
 | 初至拾取 | [Halfmile ResUNet](docs/examples/halfmile_first_break.md) |
 
-随机噪声页展示已完成的 50 轮实验；其余五篇讲解选定正式配置的完整操作，尚未展示完整预算训练结果。数据下载入口目前为占位。
+随机噪声页展示已完成的 50 轮实验；其余五篇讲解选定正式配置的完整操作，尚未展示完整预算训练结果。正式训练需自备示例中列出的数据，历史回放还需对应权重。无需外部数据的示例见[快速开始](docs/quickstart.md)。
 
 ## 按步骤说明配置与参数
 

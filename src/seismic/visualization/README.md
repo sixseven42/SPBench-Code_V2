@@ -71,7 +71,9 @@
 
 ## 字段、阶段与状态
 
-源是原始 HDF5 的已存 validation 整道集成员；支持 gather/field_group 分配，拒绝 patch 分配或 validation 与 train/test 同集交叠。源文件搬移可用 runtime.sources 指定原 HDF5 文件数组，检查 file_id/revision/count，保持保存清单的源顺序。复制文件保留身份；重新导入是新身份，不能用于旧权重图集。
+源是原始 HDF5 的已存 validation 整道集成员；支持 gather/field_group 分配，拒绝 patch 分配或 validation 与 train/test 同集交叠。源文件搬移可用 runtime.sources 指定原 HDF5 文件数组，原路径可失效。加载时检查 file_id/revision/count，保持保存清单的源顺序。复制文件保留身份；重新导入是新身份，不能用于旧权重图集。
+
+窗口由训练、预测共用的 Pipeline.plan_patches 生成，stride 和 overlap 二选一。
 
 固定成员由 seed 和排序后的完整 validation key 总体确定；随机成员另加入完成轮数，排除固定成员。同总体/种子/轮次跨网络一致，不以效果选样。成员不足时报错并要求减少数量；不从 train/test 补足。局部窗 `[trace_start,trace_stop,time_start,time_stop]` 为零基半开区间，尺寸不超过实际道集，起点不放回抽样但窗可重叠；可用位置不足时减少数量。
 

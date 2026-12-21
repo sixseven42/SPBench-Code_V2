@@ -1,5 +1,7 @@
 # 独立预测与恢复
 
+波形解释的 `restore_field` 可用模型输入、监督角色 `target`、`data.roles` 的角色名或变换的 `apply_to` 字段。拼写错误会在解析时报错。已声明字段在当前阶段没有变换时直接保留幅值。例如原幅值输出可使用未归一化的 `target`，即使无标签推理中不读取该数组。
+
 runner.py 拥有 predict(checkpoint, source, *, runtime=None, overrides=None)。checkpoint（新格式路径）和 source（路径/DatasetRef/有序列表）必填；runtime 默认 None，执行需新 output_dir；overrides 默认 None，科学覆盖暂未实现，不能静默改权重绑定流程。返回 RunResult；模型定义、信号数值、评价、HDF5 写入均归共享模块。
 
 参数细节由 [配置 schema](../config/README.md) 的 inference/runtime、[模型适配](../training/README.md) 和 [outputs](../outputs/README.md) 拥有：batch_size 正整数必填；restore_field 字符串必填，选择匹配的变换链；kind 必填 signal/residual/direct_noise；subtract_from_input 可选 false，用于从同原幅值 input 减去已恢复噪声。没有猜测模型输出含义的默认分支。
@@ -130,6 +132,8 @@ external = evaluate_test("train/best.pt", source="new_paired.h5",
 
 每次测试额外写 `test_request.json`（format=seismic-next-test/version=1：来源、实际成员、preparation、checkpoint/config/split 身份）及 `test_observations.json`（format=seismic-next-test-observations/version=1：run_id、逐道集 source_key、shape、stage、patches、observation_sha256、mask_sha256）。摘要覆盖数组 dtype、shape 和连续字节，比较要求精确相同；run_id 纳入测试请求身份，路径不进入科学身份。这里固定的是观测生成身份，不默认保存含噪数组；需要检查实际数组时可以明确导出派生数据，原来源保持只读。
 
+新增测试观测明细中的 source_fields 将模型输入字段映射到原文件字段，合成观测或无直接原字段的输入记 null，构造顺序见 data_pipeline。auxiliary_sha256 只摘要主观测和已记录掩码以外的可用道集输入。covered_points 为融合后实际覆盖点数，可与 shape 的维度乘积对照，标签有效性另计。预测及回放的数值环境见 artifacts.json 的 execution，旧文件缺项不回填。
+
 测试一次只保留一个道集的准备视图，PreparedGatherDataset 将它切片，0/2 workers 使用同一已准备观测；不因 cache_bytes 改变或重新生成观测。当前活动道集不属于跨道集 LRU 缓存，内存随最大道集及 worker 副本增长。global 复用 checkpoint 中训练总体状态；gather/patch 用测试观测计算；逐 patch 恢复先于融合。
 
 扩展规则：新增准备模式先扩 TEST_SCHEMA、成员/观测提供器及精确身份测试；新增评价域注册评价组件；前向/恢复/输出继续共享。新增来源字段遵循 data.records/roles，不在 CLI 创建任务分支。验证：`.venv/bin/python -m pytest -q tests/workflow/test_test_execution.py tests/workflow/test_inference_contract.py tests/test_docs.py`。旧 predict 参数、默认配置身份、历史 replay 路径保持。
@@ -170,6 +174,8 @@ mean_std的loaded_source统计仅用于显式固定历史协议；普通训练�
 interpolation_replay.py拥有固定外部源的准备/评价/输出编排，仍调用共享 `_forward_replay_gathers`，没有第二套模型前向循环。该循环新增可选params.patch_restore_field，缺省None保持既有协议；指定input时调用Pipeline.restore逐patch逆处理，再加入共享OverlapAccumulator。测试以不同窗口尺度和跨道集尾批验证顺序，不能将逐patch状态取一份用于整道集恢复。
 
 `external_sequence(store, params)`读取/核验完整外部source，返回record/masked/reference/state；state记录missing_trace_indices。`interpolation_pipeline(params)`构造共享patchify→normalize；`validate_external_record(record, params)`拒绝来源、float64导入dtype、shape、轴、标签有效性、FFID/道序或真实dt漂移。上述params来自固定compat schema；本批只支持uniform、完整clean源，不是泛化的新测试入口。
+
+插值回放在拼接后用 restore_prediction 按原协议先乘全局尺度，再按计算数组的实际 dtype 逆球面增益。测试用独立双精度公式核对前向路径，往返校验调用同一逆处理，避免在逆增益中混用不同精度的时间轴。
 
 `replay_interpolation(checkpoint, source, recipe, *, runtime=None)`支持单一路径/DatasetRef/单元素列表（含CLI传入列表），要求单源完整1809道集、num_workers=0且不resume；返回RunResult。读取原五键权重，strict构造模型，source hash使用实际store.refs路径；model/gain/mask/patch/归一化/评价总体均记录在resolved_config及receipt。predictions.h5为原幅值clean，保留来源键、原道位置、覆盖/有效性和实际采样；test_members.json列全源成员，preparation_state.json保存每道集缺失位置和评价参考尺度。失败标artifacts failed，不冒称验收成功。
 

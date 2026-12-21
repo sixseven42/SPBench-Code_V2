@@ -25,7 +25,7 @@ from ..processing._kernels import denormalize
 from ..outputs import PredictionRecord, write_predictions
 from ..outputs.figures import plot_gather
 from ..evaluation.replay import evaluate_replay
-from ..training.runner import atomic_save, RunResult
+from ..training.runner import atomic_save, RunResult, execution_context
 from .waveform import forward_waveform_batches
 
 
@@ -325,6 +325,7 @@ def replay_selected(checkpoint, source, compatibility, *, runtime=None):
                 "receipt": str(root / "receipt.json"),
                 "figures": figures,
             },
+            execution=execution_context(device),
         )
         atomic_save(root / "artifacts.json", json_text(asdict(result)))
         return result

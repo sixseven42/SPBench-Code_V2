@@ -12,12 +12,12 @@ import uuid
 from ..config import resolve_config
 from ..data.records import json_text
 from .io import digest, locked, read, signature, write
-from .rendering import relocated_manifest
 from .sampling import select
 from .schema import load, resolve
 
 
 def training_binding(config, runtime):
+    from ..data.split import load_manifest
     from ..training.runner import manifest_identity
 
     train = Path(runtime["train_dir"])
@@ -26,7 +26,7 @@ def training_binding(config, runtime):
     resolved = resolve_config(scientific, runtime={"output_dir": runtime["output_dir"]})
     if resolved.scientific["trainer"]["name"] != "supervised":
         raise ValueError("Validation galleries currently support ordinary supervised training")
-    manifest = relocated_manifest(train / "split_manifest.json", runtime["sources"])
+    manifest = load_manifest(train / "split_manifest.json", sources=runtime["sources"])
     select(manifest, config["sampling"]["params"], 1)
     binding = {
         "format": "seismic-next-gallery",

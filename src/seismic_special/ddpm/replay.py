@@ -24,7 +24,7 @@ from seismic.inference.paired_replay import fit_paired_state, paired_sequence
 from seismic.evaluation.replay import evaluate_replay
 from seismic.evaluation.paired_replay import compare_paired_frozen
 from seismic.outputs import PredictionRecord, write_predictions
-from seismic.training.runner import atomic_save, RunResult
+from seismic.training.runner import atomic_save, RunResult, execution_context
 from ..execution import execution_device
 from .models import ConditionalDDPMUNet
 from .sampling import build_schedule, Sampler
@@ -257,6 +257,7 @@ def replay(checkpoint, source, frozen_record, *, runtime, protocol="seg45"):
                 "metrics": str(root / "metrics_summary.json"),
                 "comparison": str(root / "comparison.json"),
             },
+            execution=execution_context(device),
         )
         atomic_save(root / "artifacts.json", json_text(asdict(result)))
         return result

@@ -1,6 +1,7 @@
 """Shared training contracts: objective math, gradients, state and independent prediction."""
 
 from copy import deepcopy
+from hashlib import sha256
 import importlib.util
 import json
 import os
@@ -269,6 +270,12 @@ def test_resume_history_primary_and_no_training_source(tmp_path, kind):
     )
     full = train(cfg, runtime={**rt, "output_dir": str(tmp_path / "full")})
     a, b = [load_checkpoint(run.artifacts["last_checkpoint"]) for run in (resumed, full)]
+    assert resumed.execution["parent"] == {
+        "sha256": sha256(Path(one.artifacts["last_checkpoint"]).read_bytes()).hexdigest(),
+        "completed_epochs": 1,
+    }
+    assert full.execution["parent"] is None
+    assert resumed.execution["validation_epochs"] == full.execution["validation_epochs"] == [1, 2]
     assert a["history"] == b["history"]
     for k in a["model"]:
         torch.testing.assert_close(a["model"][k], b["model"][k], rtol=0, atol=0)

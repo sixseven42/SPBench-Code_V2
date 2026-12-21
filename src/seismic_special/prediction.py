@@ -9,15 +9,14 @@ from seismic.data.loading import GatherDataset, collate_samples
 from seismic.data.storage import GatherStore
 from seismic.data.selection import select_gathers
 from seismic.data.records import json_text
-from seismic.processing import Pipeline, NormalizationState, plan_patches
-from seismic.inference.testing import resolve_test, prepare_test
+from seismic.processing import Pipeline, NormalizationState
+from seismic.inference.testing import resolve_test, prepare_test, save_evaluation
 from seismic.inference.waveform import forward_patch_batches
 from seismic.inference.interpretation import resolve_interpretation, reconstruct
 from seismic.evaluation.components import resolve_evaluation
 from seismic.outputs import write_predictions
 from seismic.outputs.figures import plot_prediction
-from seismic.outputs.metrics import write_metrics_csv
-from seismic.training.runner import atomic_save, RunResult
+from seismic.training.runner import atomic_save, RunResult, execution_context
 from seismic.compat.selected_unet import file_hash
 from .execution import execution_device
 
@@ -39,8 +38,8 @@ def execute_prediction(
     interpretation = component.implementation(params)
     stage = "test" if request and request["preparation"] == "synthetic" else "predict"
     interpretation.validate(pipeline, cfg, stage=stage)
-    component, params = resolve_evaluation(cfg["evaluation"])
-    evaluator = component.implementation(params)
+    evaluation_component, evaluation_params = resolve_evaluation(cfg["evaluation"])
+    evaluator = evaluation_component.implementation(evaluation_params)
     reference_field = getattr(evaluator, "reference_field", "target")
     if request is not None and not evaluator.metric_names:
         raise ValueError("Test requires enabled metrics; use predict for unlabeled input")
@@ -53,6 +52,7 @@ def execute_prediction(
         )
         digest = file_hash(checkpoint)
         rows, observations, figures = [], [], []
+        selection = None
         with GatherStore(source) as store:
             if keys is None:
                 selection = (
@@ -88,18 +88,17 @@ def execute_prediction(
             def predictions():
                 for index, key in enumerate(keys):
                     record = mapper.read_record(key)
-                    refs = plan_patches(
+                    refs = pipeline.plan_patches(
                         key,
                         (
                             record.fields["input"].shape
                             if "input" in record.fields
                             else next(iter(record.fields.values())).shape
                         ),
-                        pipeline.steps[pipeline.patch_index]["params"],
                     )
                     if request is not None:
                         record, dataset, receipt = prepare_test(
-                            record, refs, pipeline, states, request
+                            record, refs, pipeline, states, request, roles=mapper.field_mapping
                         )
                         observations.append(receipt)
                         if reference_field not in record.fields:
@@ -135,6 +134,8 @@ def execute_prediction(
                     output.provenance.update(
                         checkpoint_sha256=digest, special_format=bound["format"]
                     )
+                    if request is not None:
+                        receipt["covered_points"] = int(output.coverage.sum())
                     row = evaluator.evaluate(output, record, cfg)
                     if request is not None and row is None:
                         raise ValueError("Test reference meaning differs from output meaning")
@@ -171,39 +172,25 @@ def execute_prediction(
                     "sources": [asdict(r) for r in store.refs],
                 },
             )
-        metrics = (
-            {
-                "status": "available"
-                if any(r["status"] == "available" for r in rows)
-                else "unavailable",
-                "per_gather": rows,
-                "summary": evaluator.aggregate(rows),
-            }
-            if rows
-            else {"status": "not_applicable"}
+        artifacts = save_evaluation(
+            root,
+            rows,
+            evaluator,
+            run_id=run_id,
+            checkpoint_hash=digest,
+            evaluation=cfg["evaluation"],
+            interpretation={"name": component.name, "params": params},
+            selected_gathers=len(keys),
+            observations=observations,
         )
-        metrics.update(
-            evaluation=cfg["evaluation"], selected_gathers=len(keys), reference_gathers=len(rows)
-        )
-        atomic_save(root / "metrics.json", json_text(metrics))
-        write_metrics_csv(root / "metrics.csv", rows, evaluator)
-        if request is not None:
-            atomic_save(
-                root / "test_observations.json",
-                json_text(
-                    {
-                        "format": "seismic-next-test-observations",
-                        "schema_version": 1,
-                        "run_id": run_id,
-                        "gathers": observations,
-                    }
-                ),
-            )
+        if selection is not None:
+            artifacts["selection"] = str(root / "selection.json")
         result = RunResult(
             run_id,
             str(root),
             "success",
-            {"predictions": output.path, "metrics": str(root / "metrics.json"), "figures": figures},
+            {**artifacts, "predictions": output.path, "figures": figures},
+            execution=execution_context(device, input_fields=list(pipeline.input_fields)),
         )
         atomic_save(root / "artifacts.json", json_text(asdict(result)))
         return result

@@ -207,7 +207,7 @@ def split_sources(sources_by_partition, *, selection=None):
     return split_dataset(chosen, {"unit": "gather", "assignment": "explicit", "members": assigned})
 
 
-def load_manifest(path):
+def load_manifest(path, *, sources=None):
     """Load, validate identities and recheck isolation against current source metadata."""
     with open(path, encoding="utf-8") as handle:
         value = json.load(handle)
@@ -234,7 +234,15 @@ def load_manifest(path):
         )
         for name in NAMES
     }
-    with GatherStore(refs) as store:
+    with GatherStore(refs if sources is None else sources) as store:
+        if sources is not None:
+            actual = {(r.file_id, r.revision, r.count): r for r in store.refs}
+            expected = [(r.file_id, r.revision, r.count) for r in refs]
+            if set(actual) != set(expected):
+                raise ValueError(
+                    "Source identities/revisions/counts differ from the saved split; supply the original HDF5 files"
+                )
+            refs = tuple(actual[key] for key in expected)
         infos = {key: store.describe(key) for key in store.keys}
     if "selection" in value["config"]:
         report = value["config"]["selection"]

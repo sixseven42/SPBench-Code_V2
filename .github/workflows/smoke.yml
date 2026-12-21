@@ -1,0 +1,29 @@
+name: CPU smoke tests
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    env:
+      MPLBACKEND: Agg
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - run: python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.5,<2.6"
+      - run: python -m pip install -e ".[test,dev]"
+      - run: ruff check src tests scripts examples
+      - run: ruff format --check src tests scripts examples
+      - run: >-
+          python -m pytest -q tests/test_guides.py
+          tests/workflow/test_test_execution.py
+          tests/workflow/test_collection.py
+          tests/workflow/test_validation_interval.py
+          tests/workflow/test_interpolation_replay.py

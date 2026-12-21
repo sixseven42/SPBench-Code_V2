@@ -32,7 +32,7 @@ unit 顺序为来源列表顺序、文件内 gather_order；field_group 以首�
 
 划分记录 `statistic_population=training_members_only`，本模块不拟合统计；后续 pipeline 必须真正消费这个边界，不能仅有该字符串就宣称归一化无泄漏。patch 规划由后续样本构造器负责，此处可接显式 SampleRef。
 
-`manifest.save(path)` 原子 no-clobber 写 JSON；`load_manifest(path)` 校验格式、源 revision、形状和隔离，文件修改需重新规划。没有隐式训练/推理副作用或逆变换。新输入预测应独立于训练 split。
+`manifest.save(path)` 原子 no-clobber 写 JSON；`load_manifest(path, *, sources=None)` 校验格式、源 revision、形状和隔离，文件修改需重新规划。没有隐式训练/推理副作用或逆变换。新输入预测应独立于训练 split。
 
 ## 最小与完整例子
 
@@ -83,3 +83,5 @@ manifest = split_dataset(selected, {"assignment":"random","ratios":[0.8,0.1,0.1]
 ```
 
 多源真实组合及参数表见[selection](../selection/README.md)和configs/interpolation。扩展筛选只注册selection组件，不修改分配算法；改变报告字段同时更新load_manifest核验。验证：`.venv/bin/python -m pytest -q tests/data/test_selection.py tests/data/test_split.py tests/test_docs.py`。
+
+迁移 HDF5 后可用 `load_manifest("split_manifest.json", sources=["new/a.h5", "new/b.h5"]).save("moved.json")`。sources 为可选的完整源列表，默认读取原路径。提供替代路径时只打开新文件，按 file_id、revision 和道集数匹配并恢复原顺序，再检查筛选及成员。重导入的文件不能替换原身份。

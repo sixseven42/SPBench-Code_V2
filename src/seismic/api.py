@@ -2,17 +2,12 @@
 
 from .data.importers import import_data
 from .data.storage import GatherStore, update_metadata
+from .data.split import split_dataset, split_sources, load_manifest
+from .data.selection import select_gathers
 
 
 def open_dataset(sources):
     return GatherStore(sources)
-
-
-__all__ = ["import_data", "open_dataset", "update_metadata"]
-
-from .data.split import split_dataset, split_sources, load_manifest
-
-__all__ += ["split_dataset", "split_sources", "load_manifest"]
 
 
 def resolve_config(config, *, runtime=None, overrides=None):
@@ -40,13 +35,6 @@ def predict(checkpoint, source, *, runtime=None, overrides=None, compatibility=N
     return execute(checkpoint, source, runtime=runtime, overrides=overrides)
 
 
-__all__ += ["resolve_config", "train", "predict"]
-
-from .data.selection import select_gathers
-
-__all__ += ["select_gathers"]
-
-
 def evaluate_test(checkpoint, *, preparation, manifest=None, source=None, runtime=None):
     from .inference.runner import evaluate_test as execute
 
@@ -55,16 +43,10 @@ def evaluate_test(checkpoint, *, preparation, manifest=None, source=None, runtim
     )
 
 
-__all__ += ["evaluate_test"]
-
-
 def run_batch(config, *, runtime, retry_failed=False):
     from .experiments import run_batch as execute
 
     return execute(config, runtime=runtime, retry_failed=retry_failed)
-
-
-__all__ += ["run_batch"]
 
 
 def collect_results(sources, *, output_dir):
@@ -73,4 +55,18 @@ def collect_results(sources, *, output_dir):
     return execute(sources, output_dir=output_dir)
 
 
-__all__ += ["collect_results"]
+__all__ = [
+    "import_data",
+    "open_dataset",
+    "update_metadata",
+    "split_dataset",
+    "split_sources",
+    "load_manifest",
+    "resolve_config",
+    "train",
+    "predict",
+    "select_gathers",
+    "evaluate_test",
+    "run_batch",
+    "collect_results",
+]

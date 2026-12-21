@@ -3,6 +3,10 @@
 from ..common.unet import UNet
 from ..common.res_unet import UNet as ResUNet
 from ..common.atten_unet import UNet as AttentionUNet
+from .dncnn_seg import DnCNNSeg
+from .dsu_net import DSUNet
+from .stunet import STUNet
+from .hunet import HUNet
 
 
 class FirstBreakUNet(UNet):
@@ -23,11 +27,12 @@ class FirstBreakAttentionUNet(AttentionUNet):
     _head_name = "segmentation_head"
 
 
-__all__ = ["FirstBreakUNet", "FirstBreakResUNet", "FirstBreakAttentionUNet"]
-
-from .dncnn_seg import DnCNNSeg
-from .dsu_net import DSUNet
-from .stunet import STUNet
-from .hunet import HUNet
-
-__all__ += ["DnCNNSeg", "DSUNet", "STUNet", "HUNet"]
+__all__ = [
+    "FirstBreakUNet",
+    "FirstBreakResUNet",
+    "FirstBreakAttentionUNet",
+    "DnCNNSeg",
+    "DSUNet",
+    "STUNet",
+    "HUNet",
+]

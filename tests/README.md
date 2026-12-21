@@ -90,3 +90,5 @@ S2b新增`special/test_ddpm_blending.py`覆盖现有T02_comp协议选择、两�
 S3新增`special/test_ground_roll_ddpm.py`验证双变量网络/双L1梯度与更新、三状态调度、两路DDPM/DDIM及RNG、最终步、完整标签、独立容器、带平移归一化差值恢复、无源新进程预测与全外部评价。旧源码数学对照需SEISMIC_REFERENCE_ROOT；生成参数表和导入配置同样校验。共享编排提取的旧新训练与真实Pix2Pix回归证据见S3报告（维护资料不随本仓库分发）。
 
 测试小配置已归入[fixtures/configs](fixtures/configs/README.md)，教学共用配置见[examples/tutorial](../examples/tutorial/README.md)；正式实验和历史推理按六任务查找。迁移不改变测试断言/容差或配置科学内容。
+
+推送和拉取请求的 CPU 检查见 [smoke.yml](../.github/workflows/smoke.yml)。安装 `.[test,dev]` 后用 `python -m pytest -q tests/test_guides.py tests/workflow/test_test_execution.py tests/workflow/test_collection.py tests/workflow/test_validation_interval.py tests/workflow/test_interpolation_replay.py` 复跑。包含自生成数据、命令行训练与续训、独立预测、评价、扩展注册和结果收集。需要本地历史材料的对照可跳过。

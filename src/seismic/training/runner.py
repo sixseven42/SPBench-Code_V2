@@ -6,6 +6,8 @@ from hashlib import sha256
 import os
 from pathlib import Path
 import random
+import platform
+import numpy as np
 import tempfile
 import torch
 from torch.utils.data import DataLoader
@@ -14,7 +16,6 @@ from ..config import resolve_config
 from ..data.records import json_text
 from ..data.split import split_dataset
 from ..data.storage import GatherStore
-from ..processing import plan_patches
 from ..data.loading import GatherDataset, collate_samples
 from ..data.selection import select_gathers
 from ..models import build_model
@@ -31,6 +32,35 @@ class RunResult:
     output_dir: str
     status: str
     artifacts: dict
+    execution: dict | None = None
+
+
+def execution_context(device, *, history=None, **details):
+    """Record active numeric settings without changing backend policy or experiment identity."""
+    context = {
+        "python": platform.python_version(),
+        "numpy": np.__version__,
+        "torch": str(torch.__version__),
+        "device": str(device),
+        "num_threads": torch.get_num_threads(),
+        "numpy_disabled_features": os.environ.get("NPY_DISABLE_CPU_FEATURES", ""),
+        **details,
+    }
+    if device.type == "cuda":
+        context.update(
+            gpu=torch.cuda.get_device_name(device),
+            cuda=torch.version.cuda,
+            cudnn=torch.backends.cudnn.version(),
+            cudnn_tf32=torch.backends.cudnn.allow_tf32,
+            matmul_tf32=torch.backends.cuda.matmul.allow_tf32,
+            cudnn_deterministic=torch.backends.cudnn.deterministic,
+            cudnn_benchmark=torch.backends.cudnn.benchmark,
+        )
+    if history is not None:
+        context["validation_epochs"] = [
+            r["epoch"] + 1 for r in history if "validation" in r or "validation_reconstruction" in r
+        ]
+    return context
 
 
 def atomic_save(path, value, *, binary=False):
@@ -40,13 +70,44 @@ def atomic_save(path, value, *, binary=False):
         with os.fdopen(fd, "wb" if binary else "w") as handle:
             if binary:
                 torch.save(value, handle)
-            else:
+            elif isinstance(value, str):
                 handle.write(value)
+            else:
+                handle.writelines(value)
             handle.flush()
             os.fsync(handle.fileno())
         os.replace(temp, path)
     finally:
         Path(temp).unlink(missing_ok=True)
+
+
+def save_epoch(root, checkpoint, encoded_history):
+    """Publish complete snapshots while serializing each finished history row only once."""
+    history = checkpoint["history"]
+    for row in history[len(encoded_history) :]:
+        encoded_history.append((", " if encoded_history else "[") + json_text(row))
+    atomic_save(root / "history.json", (*encoded_history, "]"))
+
+    epoch = checkpoint["epoch"]
+    params = checkpoint["config"]["trainer"]["params"]
+    best = root / "best.pt"
+    improved = checkpoint["best_epoch"] == epoch
+    if improved:
+        atomic_save(best, checkpoint, binary=True)
+    if not checkpoint_due(epoch, params["epochs"], params):
+        return None
+    path = root / f"epoch_{epoch:04d}.pt"
+    if improved:
+        # Best is replaced atomically, so the epoch snapshot retains the original bytes.
+        try:
+            os.link(best, path)
+        except OSError:
+            atomic_save(path, checkpoint, binary=True)
+    else:
+        atomic_save(path, checkpoint, binary=True)
+    if "checkpoint_interval" in params and checkpoint["best_epoch"] >= 0:
+        snapshot_best(path, best)
+    return path
 
 
 def load_checkpoint(path):
@@ -124,9 +185,7 @@ def train(config, *, runtime=None):
                 ]
                 if not shapes:
                     raise ValueError("Patch split requires a trace/time waveform")
-                samples.extend(
-                    plan_patches(key, shapes[0], pipeline.steps[pipeline.patch_index]["params"])
-                )
+                samples.extend(pipeline.plan_patches(key, shapes[0]))
     manifest = split_dataset(
         selected or rt["sources"][alias], cfg["data"]["split"], samples=samples
     )
@@ -170,8 +229,15 @@ def train(config, *, runtime=None):
         best = float("inf")
         history = []
         best_epoch = -1
+        parent = None
         if "resume" in rt:
+            from ..compat.selected_unet import file_hash
+
             checkpoint = load_checkpoint(rt["resume"])
+            parent = {
+                "sha256": file_hash(rt["resume"]),
+                "completed_epochs": checkpoint["epoch"] + 1,
+            }
             bound_identity = resolve_config(
                 checkpoint["config"], runtime={"output_dir": str(root)}
             ).config_id
@@ -249,6 +315,7 @@ def train(config, *, runtime=None):
                 raise ValueError("Best companion does not match the resumed checkpoint")
             atomic_save(root / "best.pt", prior_best, binary=True)
             best_path = str(root / "best.pt")
+        encoded_history = []
         for epoch in range(start, cfg["trainer"]["params"]["epochs"]):
             if pipeline.uses_epoch("train"):
                 train_data.set_epoch(epoch)
@@ -322,15 +389,9 @@ def train(config, *, runtime=None):
                 "best_epoch": best_epoch,
                 "cuda_rng": torch.cuda.get_rng_state_all() if device.type == "cuda" else None,
             }
-            atomic_save(root / "history.json", json_text(history))
+            path = save_epoch(root, checkpoint, encoded_history)
             if improved:
-                atomic_save(root / "best.pt", checkpoint, binary=True)
                 best_path = str(root / "best.pt")
-            if checkpoint_due(epoch, cfg["trainer"]["params"]["epochs"], cfg["trainer"]["params"]):
-                path = root / f"epoch_{epoch:04d}.pt"
-                atomic_save(path, checkpoint, binary=True)
-                if "checkpoint_interval" in cfg["trainer"]["params"] and best_epoch >= 0:
-                    snapshot_best(path, root / "best.pt")
         if best_path is None:
             # The retained best weight may precede a resumed slice; explicitly
             # preserve its reference instead of labelling the last weight best.
@@ -364,8 +425,15 @@ def train(config, *, runtime=None):
         }
         if selected is not None:
             artifacts["selection"] = str(root / "selection.json")
-        atomic_save(root / "history.json", json_text(history))
-        result = RunResult(run_id, str(root), "success", artifacts)
+        result = RunResult(
+            run_id,
+            str(root),
+            "success",
+            artifacts,
+            execution=execution_context(
+                device, history=history, parent=parent, input_fields=list(pipeline.input_fields)
+            ),
+        )
         atomic_save(root / "artifacts.json", json_text(asdict(result)))
         return result
     except BaseException as error:

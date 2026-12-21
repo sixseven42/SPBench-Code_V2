@@ -19,7 +19,7 @@ from seismic.inference.paired_replay import fit_paired_state, paired_sequence, r
 from seismic.inference.replay import _forward_replay_gathers
 from seismic.evaluation.paired_replay import evaluate_paired_replay, compare_paired_frozen
 from seismic.outputs import PredictionRecord, write_predictions
-from seismic.training.runner import atomic_save, RunResult
+from seismic.training.runner import atomic_save, RunResult, execution_context
 from .execution import execution_device
 
 
@@ -176,6 +176,7 @@ def execute_paired_replay(
                 "metrics": str(root / "metrics_summary.json"),
                 "comparison": str(root / "comparison.json"),
             },
+            execution=execution_context(device),
         )
         atomic_save(root / "artifacts.json", json_text(asdict(result)))
         return result

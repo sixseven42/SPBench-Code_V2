@@ -39,6 +39,10 @@ def resolve_parameters(schema: dict, values: dict, *, location: str = "params") 
 
 def schema_table(schema: dict) -> str:
     """Render the top-level parameter table from its single schema source."""
+
+    def render(x):
+        return json.dumps(x, ensure_ascii=False, sort_keys=True).replace("|", "&#124;")
+
     lines = [
         "| Parameter | Type | Required | Default | Constraints | Effect |",
         "| --- | --- | --- | --- | --- | --- |",
@@ -49,7 +53,6 @@ def schema_table(schema: dict) -> str:
             for k, v in prop.items()
             if k not in {"type", "description", "default", "properties", "items"}
         }
-        render = lambda x: json.dumps(x, ensure_ascii=False, sort_keys=True).replace("|", "&#124;")
         lines.append(
             f"| `{name}` | {render(prop.get('type', 'any'))} | {'yes' if name in schema.get('required', []) else 'no'} | {render(prop['default']) if 'default' in prop else '—'} | {render(constraints)} | {prop.get('description', '')} |"
         )

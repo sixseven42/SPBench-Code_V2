@@ -213,6 +213,8 @@ python scripts/collect.py \
 | integrity | metadata_snapshot：单次结果的稳定元信息快照；collected_metadata_verified：另外与D1完成回执核对已消费JSON/YAML字节及请求，核对清单中文件存在；deferred：活跃批量只报告状态；invalid：缺失/冲突/损坏，清除可信指标和可比组 |
 | metadata_sha256 / nonfinite | 自动生成的已读元信息摘要；非有限值转JSON null后的原分类及位置。原metrics中已保存的null/+inf/-inf/nan分类同时保留在evidence。不是用户配置项 |
 
+收集普通 test 和 predict 时读取预测 HDF5 的运行信息，核对运行编号和各文件已记录的权重摘要。新指标文件同时写入运行编号与权重摘要。旧版本未记录的字段不能补证，已记录的字段冲突则报错。普通 test 的评价明细必须与测试成员逐项对应。对保存了评价配置的 waveform、waveform_full 和 first_break_picks，收集器复用原评价器按明细复核汇总，不重读预测波形。
+
 数值原样读取，不进行新平均或舍入；没有新的Tensor/波形形状或dtype转换。旧频带范围数组、参数量、epoch、耗时不投影为指标，原summary仍在evidence。训练loss是network域；普通波形是原幅值域；新初至是完整段/有真值道总体，误差只针对成功检出；历史初至legacy_patch_batch_weighted_v1单列，其他历史协议沿其归一化/聚合身份。已有旧JSON NaN输出为标准JSON null＋原因，不丢行。CSV空白表示null或字段不存在，需结合状态、数量和JSON证据读取；字符串公式前缀作Excel文本转义，不改变JSON数值。
 
 ### 可比性和只读边界
@@ -239,3 +241,7 @@ python scripts/collect.py \
 plan.py使用training.checkpoints.best_companion选择与目标checkpoint配套的历史best。启用checkpoint_interval的新权重依赖同名.best.pt（best.pt自身恢复则引用自身）；旧配置仍依赖原best_epoch对应epoch文件。该文件纳入input_signatures/文件指纹，后续变动或缺失不能静默用较新的best替代。用户保留整套训练产物即可，不需手填SHA。验证tests/workflow/test_batch.py及test_training_monitor.py。
 
 waveform_full的收集适配已登记：24项预测指标直接投影到results.csv；input/delta及逐道集结果保留在完整evaluation证据。比较身份另绑定真实dt、clean峰值、频带Hz与能量带样本数，不能与旧waveform或不同采样口径混组。当前跨实验收集器仍只接受普通experiment及历史replay格式，不接受DDPM/Pix2Pix特殊格式；特殊结果使用自己的metrics.json/metrics.csv，本次没有扩展整个特殊收集生命周期。验证tests/workflow/test_collection.py。
+
+### 特殊训练器与历史混叠结果
+
+收集支持 seismic-special-experiment、seismic-special-ddpm-experiment 和 seismic-special-ground-roll-ddpm-experiment 的 v1 结果。Pix2Pix 有多个训练损失，保留在 JSON 的 train.values 中，单值训练损失列留空，验证列取 validation.values.loss。DDPM 的验证列取选模用的 validation_reconstruction.loss，噪声验证单独保留在历史中。旧混叠模型的分角色结构与 T02_comp 扩散的扁平结构分别提取 input、denoised、delta，后者不重复计入 restored。未知格式返回具体名称和版本，指标列留空。

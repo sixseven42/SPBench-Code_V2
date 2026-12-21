@@ -95,6 +95,14 @@ class WaveformInterpretation:
         self.params = params
 
     def validate(self, pipeline, config, *, stage="predict"):
+        field = self.params["restore_field"]
+        declared = {*config["data"]["roles"], *pipeline.input_fields, "target"}
+        for step in pipeline.steps:
+            declared.update(step["params"].get("apply_to", []))
+        if field not in declared:
+            raise ValueError(
+                f"Unknown restore_field {field!r}; use a declared role or transform field"
+            )
         self._validate_merge_steps(
             pipeline, {step["id"] for step in pipeline.steps if stage in step["stages"]}
         )

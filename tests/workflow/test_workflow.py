@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 import torch
 import yaml
-from seismic.api import train, predict, resolve_config
+from seismic.api import train, predict, resolve_config, evaluate_test
 from seismic.data.storage import write_dataset
 from seismic.data import GatherRecord, FieldSpec
 from seismic.outputs import read_predictions
@@ -147,6 +147,16 @@ def test_nonpublished_two_channel_composition_and_noise_supervision(tmp_path):
     )
     assert prediction.status == "success" and prediction.artifacts["metrics_status"] == "available"
     assert Path(prediction.artifacts["figures"][0]).stat().st_size > 1000
+    tested = evaluate_test(
+        result.artifacts["checkpoint"],
+        preparation="existing",
+        source=ref,
+        runtime={"output_dir": str(tmp_path / "test")},
+    )
+    assert tested.execution["input_fields"] == ["input", "mask"]
+    receipt = json.loads(Path(tested.artifacts["test_observations"]).read_text())["gathers"][0]
+    assert receipt["source_fields"] == {"input": "input", "mask": "mask"}
+    assert len(receipt["auxiliary_sha256"]["mask"]) == 64
 
 
 def test_tampered_missing_state_and_strict_weights_fail(tmp_path):

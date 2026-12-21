@@ -667,6 +667,10 @@ class Pipeline:
                         "Gather/trace normalization must precede patch construction to preserve its declared population"
                     )
 
+    def plan_patches(self, key, shape):
+        """Plan from the declared stride or overlap, before stride resolution."""
+        return plan_patches(key, shape, self.steps[self.patch_index]["params"])
+
     def expand_manifest(self, manifest):
         members = {}
         for partition, refs in manifest.members.items():
@@ -677,11 +681,7 @@ class Pipeline:
                     and (ref.trace_stop, ref.time_stop) == ref.original_shape
                     and ref.patch_shape == ref.original_shape
                 ):
-                    expanded.extend(
-                        plan_patches(
-                            ref.key, ref.original_shape, self.steps[self.patch_index]["params"]
-                        )
-                    )
+                    expanded.extend(self.plan_patches(ref.key, ref.original_shape))
                 else:
                     if ref.patch_shape != tuple(self.patch_params["size"]):
                         raise ValueError("Preplanned sample size differs from the pipeline builder")
@@ -783,9 +783,9 @@ class Pipeline:
                         "fit per_epoch training inputs at epoch 0 and reuse that checkpoint-bound state"
                     )
             transform.apply(view, pipeline=self, step=step, stage=stage, state=state)
+            # Prediction also needs the inverse chain for absent supervision fields.
             for name in transform.params.get("apply_to", []):
-                if name in view.fields:
-                    view.domains[name] = (*view.domains.get(name, ()), step["id"])
+                view.domains[name] = (*view.domains.get(name, ()), step["id"])
             if isinstance(transform, NormalizeTransform):
                 saved = view.states[step["id"]]
                 view.states[step["id"]] = replace(
@@ -932,9 +932,13 @@ class Pipeline:
         if array.shape != view.ref.patch_shape:
             raise ValueError("Model output shape differs from the patch reference")
         result = array[:h, :w]
-        for step, transform in reversed(list(zip(self.steps, self.transforms))):
-            if field in transform.params.get("apply_to", []) and step["id"] in view.states:
-                result = transform.inverse(result, view.states[step["id"]], ref=view.ref, kind=kind)
+        chain = view.domains.get(field, ())
+        for step, transform in zip(reversed(self.steps), reversed(self.transforms)):
+            if step["id"] in chain and field in transform.params.get("apply_to", []):
+                state = view.states.get(step["id"])
+                if state is None:
+                    raise ValueError(f"{step['id']}: missing inverse state for {field!r}")
+                result = transform.inverse(result, state, ref=view.ref, kind=kind)
         output = np.zeros(view.ref.patch_shape, dtype=result.dtype)
         output[:h, :w] = result
         return output

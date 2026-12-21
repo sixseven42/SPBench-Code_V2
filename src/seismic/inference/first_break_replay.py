@@ -22,7 +22,7 @@ from ..evaluation.components import step_target_picks
 from ..evaluation.first_break_legacy import legacy_patch_values, LegacyBatchAccumulator
 from ..outputs import write_predictions
 from ..training.supervised import forward
-from ..training.runner import atomic_save, RunResult
+from ..training.runner import atomic_save, RunResult, execution_context
 from .interpretation import resolve_interpretation, reconstruct
 
 
@@ -222,6 +222,7 @@ def replay_first_break(checkpoint, source, recipe, *, runtime=None):
                 "metrics": str(root / "metrics_summary.json"),
                 "receipt": str(root / "receipt.json"),
             },
+            execution=execution_context(device),
         )
         atomic_save(root / "artifacts.json", json_text(asdict(result)))
         return result

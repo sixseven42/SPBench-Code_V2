@@ -33,7 +33,7 @@ flowchart LR
 | 混叠压制 | [T02_mod ResUNet](examples/t02_mod_blending.md) | [t02_mod_res_unet.yaml](../configs/blending/t02_mod_res_unet.yaml) |
 | 初至拾取 | [Halfmile ResUNet](examples/halfmile_first_break.md) | [halfmile_res_unet.yaml](../configs/first_break/halfmile_res_unet.yaml) |
 
-随机噪声页展示已完成的 50 轮实验；其余五篇讲解选定正式配置的完整操作，尚未展示完整预算训练结果。数据下载入口目前为占位。
+随机噪声页展示已完成的 50 轮实验；其余五篇讲解选定正式配置的完整操作，尚未展示完整预算训练结果。正式训练需自备示例中列出的数据，历史回放还需对应权重。无需外部数据的示例见[快速开始](quickstart.md)。
 
 <a id="参数与组件手册"></a>
 

@@ -4,7 +4,7 @@ from seismic.data.loading import GatherDataset
 from seismic.data.selection import select_gathers
 from seismic.data.split import split_dataset
 from seismic.data.storage import GatherStore
-from seismic.processing import Pipeline, plan_patches
+from seismic.processing import Pipeline
 
 
 def prepare_split(cfg, source):
@@ -26,9 +26,7 @@ def prepare_split(cfg, source):
                 if not shapes:
                     raise ValueError("Patch split requires a trace/time waveform")
                 shape = shapes[0]
-                samples.extend(
-                    plan_patches(key, shape, pipeline.steps[pipeline.patch_index]["params"])
-                )
+                samples.extend(pipeline.plan_patches(key, shape))
     manifest = split_dataset(selection or source, cfg["data"]["split"], samples=samples)
     pipeline.validate_split(manifest)
     expanded = pipeline.expand_manifest(manifest)

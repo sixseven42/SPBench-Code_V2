@@ -8,6 +8,7 @@ import subprocess
 import sys
 import numpy as np
 import pytest
+from tests.helpers.experiments import check_special_results
 import torch
 import yaml
 from seismic.data.records import FieldSpec, GatherRecord
@@ -288,6 +289,7 @@ def test_complete_training_test_external_and_source_free_process(tmp_path):
     local = predict(
         run.artifacts["checkpoint"], external.path, runtime={"output_dir": str(tmp_path / "local")}
     )
+    check_special_results(tmp_path, run, tested, local)
     rt = tmp_path / "runtime.yaml"
     rt.write_text(yaml.safe_dump({"output_dir": str(tmp_path / "process")}))
     proc = subprocess.run(

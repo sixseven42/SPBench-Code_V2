@@ -12,16 +12,15 @@ from ..data.storage import GatherStore
 from ..data.selection import select_gathers
 from ..data.loading import GatherDataset, collate_samples
 from ..models import build_model
-from ..processing import Pipeline, NormalizationState, plan_patches
-from ..training.runner import RunResult, atomic_save, load_checkpoint
+from ..processing import Pipeline, NormalizationState
+from ..training.runner import RunResult, atomic_save, load_checkpoint, execution_context
 from .waveform import forward_patch_batches
 from .interpretation import resolve_interpretation, reconstruct
 from ..training.components import required_inputs
 from ..outputs import write_predictions
 from ..evaluation.components import resolve_evaluation
 from ..outputs.figures import plot_prediction
-from ..outputs.metrics import write_metrics_csv
-from .testing import resolve_test, prepare_test
+from .testing import resolve_test, prepare_test, save_evaluation
 
 
 def predict(checkpoint, source, *, runtime=None, overrides=None):
@@ -140,10 +139,10 @@ def _execute(checkpoint, source, *, runtime=None, overrides=None, test_request=N
                         if "input" in record.fields
                         else next(iter(record.fields.values())).shape
                     )
-                    refs = plan_patches(key, shape, pipeline.steps[pipeline.patch_index]["params"])
+                    refs = pipeline.plan_patches(key, shape)
                     if test_request is not None:
                         record, dataset, receipt = prepare_test(
-                            record, refs, pipeline, states, test_request
+                            record, refs, pipeline, states, test_request, roles=mapper.field_mapping
                         )
                         observations.append(receipt)
                         if reference_field not in record.fields:
@@ -178,6 +177,8 @@ def _execute(checkpoint, source, *, runtime=None, overrides=None, test_request=N
                     finally:
                         dataset.close()
                     output.provenance["checkpoint_sha256"] = checkpoint_hash
+                    if test_request is not None:
+                        receipt["covered_points"] = int(output.coverage.sum())
                     row = evaluator.evaluate(output, record, cfg)
                     if row is None and test_request is not None:
                         raise ValueError(
@@ -212,61 +213,25 @@ def _execute(checkpoint, source, *, runtime=None, overrides=None, test_request=N
                     "sources": [asdict(ref) for ref in source_refs],
                 },
             )
-        metrics = (
-            {
-                "status": "available"
-                if any(row["status"] == "available" for row in rows)
-                else "unavailable",
-                "per_gather": rows,
-                "summary": evaluator.aggregate(rows),
-            }
-            if rows
-            else {
-                "status": "not_applicable",
-                "reason": "Evaluation disabled or no matching reference label for the declared output",
-            }
+        artifacts = save_evaluation(
+            root,
+            rows,
+            evaluator,
+            run_id=run_id,
+            checkpoint_hash=checkpoint_hash,
+            evaluation=cfg["evaluation"],
+            interpretation={"name": component.name, "params": params},
+            selected_gathers=len(keys),
+            observations=observations,
         )
-        if "name" in cfg["evaluation"]:
-            metrics.update(
-                evaluation=cfg["evaluation"],
-                interpretation={"name": component.name, "params": params},
-                checkpoint_sha256=checkpoint_hash,
-                selected_gathers=len(keys),
-                reference_gathers=len(rows),
-            )
-        if test_request is not None:
-            atomic_save(
-                root / "test_observations.json",
-                json_text(
-                    {
-                        "format": "seismic-next-test-observations",
-                        "schema_version": 1,
-                        "run_id": run_id,
-                        "gathers": observations,
-                    }
-                ),
-            )
-        atomic_save(root / "metrics.json", json_text(metrics))
-        write_metrics_csv(root / "metrics.csv", rows, evaluator)
+        if selected is not None:
+            artifacts["selection"] = str(root / "selection.json")
         result = RunResult(
             run_id,
             str(root),
             "success",
-            {
-                "predictions": result_ref.path,
-                "metrics": str(root / "metrics.json"),
-                "metrics_status": metrics["status"],
-                "figures": figures,
-                **(
-                    {
-                        "test_request": str(root / "test_request.json"),
-                        "test_observations": str(root / "test_observations.json"),
-                    }
-                    if test_request is not None
-                    else {}
-                ),
-                **({"selection": str(root / "selection.json")} if selected is not None else {}),
-            },
+            {**artifacts, "predictions": result_ref.path, "figures": figures},
+            execution=execution_context(device, input_fields=list(pipeline.input_fields)),
         )
         atomic_save(root / "artifacts.json", json_text(asdict(result)))
         return result

@@ -11,7 +11,13 @@ import yaml
 from seismic.data.records import json_text
 from seismic.data.loading import collate_samples
 from seismic.training.components import REGISTRY
-from seismic.training.runner import atomic_save, manifest_identity, RunResult
+from seismic.training.runner import (
+    atomic_save,
+    manifest_identity,
+    RunResult,
+    execution_context,
+    save_epoch,
+)
 from .config import resolve_config, build_model
 from .alternating import run_epoch
 from ..execution import execution_device
@@ -112,6 +118,7 @@ def train(config, *, runtime):
         tp = cfg["trainer"]["params"]
         history, best, best_epoch = [], float("inf"), -1
         identity = manifest_identity(manifest)
+        encoded_history = []
         for epoch in range(tp["epochs"]):
             datasets[1].set_epoch(epoch)
             shared = dict(
@@ -170,11 +177,7 @@ def train(config, *, runtime):
                 "python_rng": random.getstate(),
                 "cuda_rng": torch.cuda.get_rng_state_all() if device.type == "cuda" else None,
             }
-            path = root / f"epoch_{epoch:04d}.pt"
-            atomic_save(path, bound, binary=True)
-            if improved:
-                atomic_save(root / "best.pt", bound, binary=True)
-            atomic_save(root / "history.json", json_text(history))
+            path = save_epoch(root, bound, encoded_history)
             print(
                 f"Special epoch {epoch}: validation MSE {vm['values']['loss']:.8g}"
                 if vm is not None
@@ -194,6 +197,7 @@ def train(config, *, runtime):
                 "history": str(root / "history.json"),
                 "split_manifest": str(root / "split_manifest.json"),
             },
+            execution=execution_context(device, history=history),
         )
         atomic_save(root / "artifacts.json", json_text(asdict(result)))
         return result

@@ -59,3 +59,9 @@ PYTHONPATH=src .venv/bin/python -m seismic_special.pix2pix.parameters --check
 ## 随机噪声输出能力补齐
 
 本次用户批准有限扩展普通共享评价/输出/保存：diffusion_training.py消费共享checkpoint_interval；ddpm/training.py绑定验证Sampler到共享原幅值monitor。普通生产文件不再适用此前本批外的“314文件全部冻结”声明，具体改动由本轮报告/Git记录；历史replay不变。Pix2Pix未实现周期保存/训练监控，在方法schema排除两项；双变量面波DDPM共享周期保存，但未绑定训练监控，schema排除该块。共享prediction.py支持显式四联图和逐集CSV，不复制公式。
+
+## 收集单次结果
+
+完成运行后使用 `seismic-collect train-dir test-dir predict-dir --output-dir report` 或 `seismic.api.collect_results`。Pix2Pix、单变量和双变量 DDPM 复用普通测试的观测回执与评价写入路径。训练、测试、无标签预测可以单独收集，无需重新加载模型。测试字段、覆盖和数值环境见[结果说明](../../docs/results.md)。历史 T02_comp 的 restored 是 denoised 的归一化别名，汇总只列一次。
+
+扩展训练器时在 collection.py 声明已支持的配置格式，并为不同结构的历史指标在 _result_adapters.py 说明角色及计数。沿用公共 save_evaluation 的方法无需再写一套评价文件。用 `python -m pytest tests/special tests/workflow/test_collection.py` 检查历史结构及实际训练、测试和预测目录。

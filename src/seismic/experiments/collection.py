@@ -189,17 +189,36 @@ def _collect_run(root, snapshot, batch=None):
         cfg = documents["resolved_config.yaml"]
         if cfg.get("schema_version", 1) != 1 or cfg.get(
             "format", "seismic-next-experiment"
-        ) not in {"seismic-next-experiment", "seismic-next-replay"}:
-            raise ValueError("Unsupported resolved result configuration version/format")
+        ) not in {
+            "seismic-next-experiment",
+            "seismic-next-replay",
+            "seismic-special-experiment",
+            "seismic-special-ddpm-experiment",
+            "seismic-special-ground-roll-ddpm-experiment",
+        }:
+            raise ValueError(
+                f"Unsupported resolved result configuration version/format: "
+                f"{cfg.get('format')!r} version {cfg.get('schema_version', 1)}"
+            )
         if cfg.get("compatibility"):
             _historical(row, documents)
         else:
             _ordinary(row, documents)
-            if row["action"] == "predict":
+            if row["action"] in {"predict", "test"}:
                 saved_run = snapshot.prediction_run(root / "predictions.h5")
                 if saved_run.get("run_id") != row["run_id"]:
                     raise ValueError("Prediction file belongs to another run")
-                row["sources"] = saved_run.get("sources", [])
+                metrics = documents["metrics.json"]
+                if metrics.get("run_id", row["run_id"]) != row["run_id"]:
+                    raise ValueError("Metrics belong to another run")
+                records = (saved_run, metrics, documents["test_request.json"] or {})
+                hashes = {r["checkpoint_sha256"] for r in records if "checkpoint_sha256" in r}
+                if len(hashes) > 1:
+                    raise ValueError(
+                        "Checkpoint differs between prediction, metrics or test request"
+                    )
+                if row["action"] == "predict":
+                    row["sources"] = saved_run.get("sources", [])
                 row["evidence"]["prediction_run"] = saved_run
         if any(
             v is not None and (isinstance(v, bool) or not isinstance(v, (int, float)))
@@ -420,7 +439,10 @@ def _tables(rows):
         if row["training"] and row["training"]["epochs"]:
             last = row["training"]["epochs"][-1]
             for stage in ("train", "validation"):
-                item[f"training.last_{stage}_loss"] = last.get(stage, {}).get("loss")
+                values = last.get(stage, {})
+                if stage == "validation" and "validation_reconstruction" in last:
+                    values = last["validation_reconstruction"]
+                item[f"training.last_{stage}_loss"] = values.get("values", values).get("loss")
         table.append(item)
     output = io.StringIO(newline="")
     writer = csv.DictWriter(output, fieldnames=fields)
@@ -436,7 +458,10 @@ def _tables(rows):
     md.extend(
         ["| " + " | ".join(headings) + " |", "| " + " | ".join(["---"] * len(headings)) + " |"]
     )
-    escape = lambda v: _cell(v).replace("|", "&#124;").replace("\n", "<br>")
+
+    def escape(v):
+        return _cell(v).replace("|", "&#124;").replace("\n", "<br>")
+
     for r in rows:
         model = (r["model"] or {}).get("name")
         md.append(

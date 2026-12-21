@@ -5,7 +5,7 @@
 | 文件 | 归属/接口 |
 | --- | --- |
 | data.py | record/config/dataset/data/ragged/rule：可控HDF5/数组来源与筛选配方 |
-| experiments.py | experiment、mask_step、configuration、external_masked：实验与无标签外部输入构造 |
+| experiments.py | experiment、mask_step、configuration、external_masked、check_special_results：实验与无标签外部输入构造 |
 | normalization.py | MemoryReader、whole、expected_stats、formula、close：读取记录及独立统计/恢复公式 |
 | patch_splits.py | METHODS/spec/add_mask、steps/samples_for/assert_allocation、real_split：patch组合和外部真实源fixture |
 | mask_model.py | MaskModel、MODEL_NAME、register_test_model：E07独立输入模型，仅显式注册 |
